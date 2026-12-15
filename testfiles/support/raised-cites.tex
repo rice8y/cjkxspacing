@@ -1,0 +1,60 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+% Test shifted boxes, plain delimiters, and an unrelated boxed symbol.
+\ifdefined\kanjiskip
+  \documentclass{jarticle}
+\else
+  \documentclass{article}
+  \usepackage[whole]{bxcjkjatype}
+  \usepackage{cjkxspacing}
+\fi
+\input{checks.tex}
+\newcommand*\openmark{\raise.35ex\hbox{[}}
+\newcommand*\closemark{\raise.35ex\hbox{]}}
+\renewcommand*\cite[1]{\openmark\nobreak\hskip0pt{#1}\closemark}
+\newcommand*\shortcite[1]{\openmark 2026\closemark}
+\makeatletter
+\renewcommand*\@cite[2]{(#1)}
+\newcommand*\roundcite[1]{\@cite{#1}{}}
+\makeatother
+\newcommand*\badge{\lower.1ex\hbox{API}}
+\ifdefined\Spaced
+  \AddToHook{cmd/openmark/before}{\XSpacingBefore{[}}
+  \AddToHook{cmd/closemark/after}{\XSpacingAfter{]}}
+  \AddToHook{cmd/badge/before}{\XSpacingBefore{A}}
+  \AddToHook{cmd/badge/after}{\XSpacingAfter{I}}
+\fi
+\begin{document}
+\ifdefined\Spaced
+  \checkglue{1}{日本語\cite{A, 2026}}
+  \checkglue{1}{日本語\nobreak\cite{A, 2026}．}
+  \checkglue{1}{\cite{A, 2026}の}
+  \checkglue{2}{日本語\nobreak\shortcite{A}の}
+  \checkglue{1}{ABC~\cite{A, 2026}の}
+  \checklines{1}{語\nobreak\cite{1}}
+  \checkglue{2}{新\nobreak\badge\nobreak 版}
+  {\xspcode`A=0 \checkglue{1}{新\badge 版}}
+  {\xspcode`I=0 \checkglue{1}{新\badge 版}}
+  \checkglue{0}{新 \badge{} 版}
+\else
+  \checkglue{0}{日本語\cite{A, 2026}}
+  \checkglue{0}{日本語\nobreak\cite{A, 2026}．}
+  \checkglue{0}{\cite{A, 2026}の}
+  \checkglue{0}{日本語\nobreak\shortcite{A}の}
+  \checkglue{0}{ABC~\cite{A, 2026}の}
+  \checkglue{0}{新\badge 版}
+\fi
+% The formatter starts with '(' even if '[' has a different spacing code.
+{\xspcode`[=0 \checkglue{2}{日本語\nobreak\roundcite{1}の}}
+{\xspcode`(=0 \checkglue{0}{日本語\roundcite{1}}}
+{\xspcode`)=0 \checkglue{0}{\roundcite{1}の}}
+\checkglue{2}{日本語[1]の}
+\checkglue{0}{語。\nobreak\cite{1}．}
+\checkglue{0}{A\nobreak\cite{1}B}
+\checkglue{0}{和 \cite{1} 文}
+{\xspcode`[=0 \checkglue{0}{語\nobreak\cite{1}}}
+{\xspcode`]=0 \checkglue{0}{\cite{1}の}}
+{\inhibitxspcode`語=2 \checkglue{0}{語\nobreak\cite{1}}}
+{\noautoxspacing \checkglue{0}{語\nobreak\cite{1}の}}
+\typeout{PASS: raised citation brackets (\the\checks\space checks)}
+\end{document}

@@ -701,6 +701,8 @@
 % etoolbox reads patched definitions again with LaTeX2e catcodes.
 % Use ordinary control sequence names at the interface.
 \cs_new_eq:NN \cjkxs@utf \codepoint_str_generate:n
+\cs_new_protected:Npn \cjkxs@cite
+  { \__cjkxs_after_japanese:n { \__cjkxs_peek: } }
 \cs_new_protected:Npn \cjkxs@boxend
   {
     \bool_if:NT \l__cjkxs_active_bool
@@ -745,5 +747,8 @@
 \expandafter\patchcmd\csname mbox \endcsname
   {\hbox{#1}}{\XSpacingBefore{#1}\hbox{#1\cjkxs@boxend}}%
   {}{\cjkxs@skipped\mbox}
+
+\AddToHook{begindocument/end}{%
+  \pretocmd\@cite{\cjkxs@cite}{}{\cjkxs@skipped\@cite}}
 
 \endinput
