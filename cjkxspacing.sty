@@ -434,10 +434,25 @@
 \cs_new_protected:Npn \__cjkxs_resume:
   { \l__cjkxs_saved_token \__cjkxs_peek: }
 
+% TikZ resumes its path parser as soon as a node closes.  Stop at
+% that level, allowing for two more groups per line in aligned nodes.
+\int_new:N \l__cjkxs_node_level_int
+\AddToHook { package/tikz/after }
+  {
+    \AddToHook { cmd/tikz@halign@check/before }
+      {
+        \int_set:Nn \l__cjkxs_node_level_int
+          { \tex_currentgrouplevel:D \iftikz@do@align + 2 \fi: }
+      }
+  }
 \cs_new_protected:Npn \__cjkxs_leave:
   {
     \int_compare:nNnT { \tex_currentgrouptype:D } = { 1 } % simple group
-      { \group_insert_after:N \__cjkxs_peek: }
+      {
+        \int_compare:nNnT { \tex_currentgrouplevel:D }
+          > { \l__cjkxs_node_level_int }
+          { \group_insert_after:N \__cjkxs_peek: }
+      }
   }
 \cs_new_protected:Npn \__cjkxs_leave_group:
   {

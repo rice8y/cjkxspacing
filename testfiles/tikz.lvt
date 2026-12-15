@@ -1,0 +1,4 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+\input cjkxspacing-test.tex
+\input{tikz-nodes.tex}

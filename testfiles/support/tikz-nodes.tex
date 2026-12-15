@@ -1,0 +1,42 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+% A Japanese character at the end of a node must not leave any tokens
+% for TikZ's path scanner. Exercise both package loading orders.
+\documentclass{article}
+\usepackage[whole]{bxcjkjatype}
+\ifdefined\LateSpacing\else\usepackage{cjkxspacing}\fi
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18}
+\ifdefined\LateSpacing\usepackage{cjkxspacing}\fi
+\input{checks.tex}
+\pagestyle{empty}
+\begin{document}
+% Nested text groups must still give the correct glue within the node.
+\checkglue{2}{\tikz{\node {{新}API版};}}
+\checkglue{2}{\tikz{\node[align=center] {{新}API版\\日本};}}
+\checkglue{2}{\tikz{\node[red] {{新}API版};}}
+\checkglue{2}{{新}API版}
+
+\begin{center}
+\begin{tikzpicture}
+  \draw (0,0) -- node[above]{日本語} (2,0);
+  \node[text width=3cm] at (5,0) {横組と縦組};
+\end{tikzpicture}
+
+% PGFPlots finishes the first axis when it reads the second \nextgroupplot.
+\begin{tikzpicture}
+  \begin{groupplot}[
+    group style={group size=2 by 1, horizontal sep=14mm},
+    width=52mm,height=48mm,ybar,
+    xtick=data,xticklabels={あり,なし},ymin=0,ymax=100,
+    enlarge x limits=0.5,ylabel={正答率 (\%)}]
+    \nextgroupplot[title={横組}]
+    \addplot coordinates {(1,55) (2,70)};
+    \nextgroupplot[title={縦組}]
+    \addplot coordinates {(1,80) (2,65)};
+  \end{groupplot}
+\end{tikzpicture}
+\end{center}
+\typeout{PASS: TikZ nodes and PGFPlots group plots (\the\checks\space width checks)}
+\end{document}
