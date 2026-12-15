@@ -1,0 +1,65 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+\documentclass{article}
+\usepackage[autotilde,scale=0.9]{bxcjkjatype}
+\usepackage{cjkxspacing}
+\input{checks.tex}
+\xspcode"2B=3
+\inhibitxspcode`漢=1
+\edef\oldsf{\the\sfcode`/}
+\begin{document}
+\assertnum{\sfcode`/}{\oldsf}
+\assertnum{\getxspcode{A}}{3}
+\assertnum{\getxspcode{(}}{1}
+\assertnum{\getxspcode{)}}{2}
+\assertnum{\getinhibitxspcode{、}}{1}
+\assertnum{\getinhibitxspcode{「}}{2}
+\assertnum{\getinhibitxspcode{日}}{3}
+\begin{uCJK}
+  \setbox0=\hbox{日}%
+  \ifdim\xkanjiskip=.25\wd0\else\errmessage{Incorrect scaled default}\fi
+  \checkglue{2}{日+日}
+  \checkglue{1}{A漢B}
+  \checkglue{2}{A\UTF{65E5}B}
+  \checkglue{2}{A\CJKforced{日}B}
+  {\let\letteralias=A\let\mathalias=$%
+   \checkglue{2}{日\letteralias 日}
+   \checkglue{2}{日\mathalias x\mathalias 日}}
+  \checkglue{0}{A\UTF{3002}B}
+  \checkglue{2}{A\Unicode{"65}{"E5}B}
+  \checkglue{0}{日~A~日}
+  \checkglue{0}{日\CJKecglue A\CJKecglue 日}
+  \checkglue{0}{日 A 日}
+  {\xspcode 65 1 \checkglue{1}{日A日}
+   \xspcode`A=2 \checkglue{1}{日A日}
+   \xspcode`A=3 \checkglue{2}{日A日}}
+  {\inhibitxspcode"65E5=0 \checkglue{0}{A日B}
+   \inhibitxspcode26085 2 \checkglue{1}{A日B}}
+  {\inhibitxspcode`𠮷=0 \assertnum{\getinhibitxspcode{𠮷}}{0}}
+  % The getter reports the assigned code even on a half-width edge.
+  {\inhibitxspcode`「=3 \assertnum{\getinhibitxspcode{「}}{3}
+   \checkglue{0}{A「}\checkglue{1}{「A}}
+  \assertnum{\getinhibitxspcode{「}}{2}
+  \checkglue{0}{A「B}
+  \checkglue{2}{A日B}
+  \checkglue{0}{日\kern0pt A\kern0pt 日}
+  \checkglue{0}{日\hskip0pt A\hskip0pt 日}
+  \checkglue{0}{日\textbf{日}日}
+  \checkglue{0}{「\textbf{A}」}
+  \checkglue{2}{A\textbf{日}A}
+  \checkglue{0}{A\textbf{。}A}
+\end{uCJK}
+\assertnum{\sfcode`/}{\oldsf}
+\begin{CJK*}{UTF8}{mc}
+  \checkglue{2}{A日B}
+  \checkglue{0}{日 A 日}
+  \setbox0=\hbox{日 本}\setbox2=\hbox{日本}
+  \ifdim\wd0=\wd2\else\errmessage{CJKspace stopped working}\fi
+  % No automatic width still permits a line break between Japanese and Latin.
+  \setbox0=\vbox{\hsize=11pt \parindent=0pt \rightskip=0pt plus 1fil
+    \noautoxspacing 日A\par
+    \ifnum\prevgraf=2 \else\errmessage{Expected two lines}\fi}
+\end{CJK*}
+\assertnum{\sfcode`/}{\oldsf}
+\typeout{PASS: CJK environments (\the\checks\space checks)}
+\end{document}

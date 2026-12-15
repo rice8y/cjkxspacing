@@ -595,6 +595,9 @@
     \int_step_function:nnN { 0 } { 255 } \__cjkxs_set_sfcode:n
   }
 
+% etoolbox reads patched definitions again with LaTeX2e catcodes.
+% Use ordinary control sequence names at the interface.
+\cs_new_eq:NN \cjkxs@utf \codepoint_str_generate:n
 \ExplSyntaxOff
 
 % LaTeX2e interfaces
@@ -620,5 +623,11 @@
 \cjkxs@patch\CJK@XXXp  {#1#2#4}  \cjkxs@after
 \cjkxs@patch\CJK@XXXX  {#1#2#3#4}\cjkxs@finish
 \cjkxs@patch\CJK@XXXXp {#1#2#3#5}\cjkxs@after
+
+% \UTF takes a separate route through \Unicode.
+\expandafter\pretocmd\csname Unicode \endcsname
+  {\cjkxs@before{\cjkxs@utf{(#1)*256+(#2)}}}{}{\cjkxs@failed\Unicode}
+\expandafter\patchcmd\csname Unicode \endcsname
+  {\CJK@ignorespaces}{\cjkxs@after}{}{\cjkxs@failed\Unicode}
 
 \endinput
