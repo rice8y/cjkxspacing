@@ -1,0 +1,8 @@
+/build/
+/cjkxspacing.pdf
+/cjkxspacing-ctan.zip
+/cjkxspacing.tds.zip
+/*.aux
+/*.log
+/*.out
+/*.synctex.gz
