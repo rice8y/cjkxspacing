@@ -777,10 +777,23 @@
     \tagform@{#1}%
   \endgroup}
 
+% At this point hyperref has already scanned the URL.
+\long\def\cjkxs@href#1\\#2{%
+  \cjkxs@span{#2}{\cjkxs@orig@href#1\\{#2}}}
+
 \AddToHook{begindocument/end}{%
   \pretocmd\@cite{\cjkxs@cite}{}{\cjkxs@skipped\@cite}%
   \let\cjkxs@orig@ref\@setref
   \def\@setref{\cjkxs@setref\cjkxs@orig@ref}%
+  \ifdefined\real@setref
+    \let\cjkxs@orig@star\real@setref
+    \def\real@setref{\cjkxs@setref\cjkxs@orig@star}%
+  \fi
+  \ifdefined\href@split
+    \let\cjkxs@orig@href\href@split
+    \let\href@split\cjkxs@href
+    \apptocmd\url@{\cjkxs@mark}{}{\cjkxs@skipped\url@}%
+  \fi
   \ifdefined\maketag@@@
     \ifcsdef{eqref }{%
       \expandafter\patchcmd\csname eqref \endcsname
