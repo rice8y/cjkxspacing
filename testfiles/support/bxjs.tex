@@ -1,0 +1,18 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+\documentclass[pdflatex,ja=standard]{bxjsarticle}
+\usepackage{cjkxspacing}
+\usepackage[unicode]{hyperref}
+\input{checks.tex}
+\begin{document}
+\tableofcontents
+\section{日本語とPDFの組版}
+\setxkanjiskip{5pt}
+\assertnum{\currentxspacingmode}{1}
+\ifdim\xkanjiskip=5pt\else\errmessage{BXJS skip not shared}\fi
+\checkglue{2}{A日B}
+{\noautoxspacing\assertnum{\currentxspacingmode}{0}\checkglue{0}{A日B}}
+\checkglue{2}{A日B}
+英字ABCと数字123の例。手動の空きは和文~ABC~和文。
+\typeout{PASS: BXJS and hyperref}
+\end{document}

@@ -30,15 +30,24 @@
 % The interscript glue
 % --------------------
 
-\dim_const:Nn \c__cjkxs_zw_dim
-  { \bxjy@scale \tex_dimexpr:D \f@size pt \scan_stop: }
-\skip_new:N \xkanjiskip
-\skip_set:Nn \xkanjiskip { .25 \c__cjkxs_zw_dim plus 1pt minus 1pt }
-\cs_new_eq:NN \currentxspacingmode \c_one_int
-\cs_new_protected:Npn \autoxspacing
-  { \cs_set_eq:NN \currentxspacingmode \c_one_int }
-\cs_new_protected:Npn \noautoxspacing
-  { \cs_set_eq:NN \currentxspacingmode \c_zero_int }
+% BXJS owns the skip and adjusts it when the font size changes.
+\cs_if_exist:NTF \jsXKanjiSkip
+  {
+    \cs_new_eq:NN \xkanjiskip \jsXKanjiSkip
+    \cs_new:Npn \currentxspacingmode
+      { \ifbxjs@xkanjiskip@enabled \c_one_int \else: \c_zero_int \fi: }
+  }
+  {
+    \dim_const:Nn \c__cjkxs_zw_dim
+      { \bxjy@scale \tex_dimexpr:D \f@size pt \scan_stop: }
+    \skip_new:N \xkanjiskip
+    \skip_set:Nn \xkanjiskip { .25 \c__cjkxs_zw_dim plus 1pt minus 1pt }
+    \cs_new_eq:NN \currentxspacingmode \c_one_int
+    \cs_new_protected:Npn \autoxspacing
+      { \cs_set_eq:NN \currentxspacingmode \c_one_int }
+    \cs_new_protected:Npn \noautoxspacing
+      { \cs_set_eq:NN \currentxspacingmode \c_zero_int }
+  }
 
 % Zero glue still gives the paragraph builder a possible break.
 \cs_new_protected:Npn \__cjkxs_insert:
