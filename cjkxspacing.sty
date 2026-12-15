@@ -248,6 +248,7 @@
 \int_const:Nn \c__cjkxs_sf_blocked_int  {  998 }
 \int_const:Nn \c__cjkxs_sf_sentence_int { 3001 }
 \int_const:Nn \c__cjkxs_sf_italic_int   {  997 }
+\int_const:Nn \c__cjkxs_sf_box_int      { 1001 }
 \int_const:Nn \c__cjkxs_sf_normal_int   { 1000 }
 
 \cs_new_protected:Npn \__cjkxs_set_sfcode:n #1
@@ -279,6 +280,11 @@
     \int_case:nnF { \tex_lastnodetype:D }
       { { 0 } {#1} { 7 } {#1} } {#2} % character or ligature
   }
+\cs_new:Npn \__cjkxs_if_box:TF #1#2
+  {
+    \int_case:nnF { \tex_lastnodetype:D }
+      { { 1 } {#1} { 9 } {#1} } {#2} % horizontal box or PDF whatsit
+  }
 \cs_new:Npn \__cjkxs_if_allowed:T #1
   {
     \int_case:nnF { \tex_spacefactor:D }
@@ -289,13 +295,22 @@
       {#1}
   }
 
+% The same test applies just before an \mbox closes.  A kern at the
+% end of a box blocks spacing even if it is an italic correction.
 \cs_new:Npn \__cjkxs_if_western:T #1
   {
     \__cjkxs_if_glyph:TF
       { \__cjkxs_if_allowed:T {#1} }
       {
-        \int_compare:nNnT { \tex_lastnodetype:D }
-          = { \c__cjkxs_math_int } {#1}
+        \__cjkxs_if_box:TF
+          {
+            \int_compare:nNnT { \tex_spacefactor:D }
+              = { \c__cjkxs_sf_box_int } {#1}
+          }
+          {
+            \int_compare:nNnT { \tex_lastnodetype:D }
+              = { \c__cjkxs_math_int } {#1}
+          }
       }
   }
 
@@ -534,12 +549,69 @@
     \cs_new_eq:cN { __cjkxs_read_@#1 :N } \__cjkxs_format:N
   }
 
+% Boxes and links
+% ---------------
+
+% When the label is already in hand, inspect the printed text without
+% expanding it.  A counter stands for a digit.  A URL is set in math mode.
 \cs_new_protected:Npn \__cjkxs_lookup:nN #1#2
   {
     \cs_if_exist:cTF { __cjkxs_char_ #1 : }
       { \exp_args:Nv #2 { __cjkxs_char_ #1 : } }
-        { \__cjkxs_if_counter:nTF {#1} { #2 { 0 } } { } }
+      {
+        \str_case:nnF {#1}
+          {
+            { url }       { \__cjkxs_math_edge:N #2 }
+            { nolinkurl } { \__cjkxs_math_edge:N #2 }
+          }
+          { \__cjkxs_if_counter:nTF {#1} { #2 { 0 } } { } }
+      }
   }
+\cs_new_protected:Npn \__cjkxs_math_edge:N #1
+  {
+    \cs_if_eq:NNTF #1 \__cjkxs_try:n
+      { \__cjkxs_insert: } { \cjkxs@mark }
+  }
+
+% Apply #1 to the first (#2 = 1) or last (#2 = -1) character of #3.
+% Check for a space first, since \tl_item:nn would skip it.
+\cs_new_protected:Npn \__cjkxs_edge:Nnn #1#2#3
+  {
+    \tl_if_blank:nF {#3}
+      {
+        \int_compare:nNnTF {#2} = { 1 }
+          { \tl_if_head_is_space:nF {#3} }
+          { \exp_args:Ne \tl_if_head_is_space:nF { \tl_reverse:n {#3} } }
+          {
+            \exp_args:Ne \__cjkxs_item:nNnn
+              { \tl_item:nn {#3} {#2} } #1 {#2} {#3}
+          }
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_item:nNnn #1#2#3#4
+  {
+    \tl_if_single_token:nTF {#1}
+      {
+        \token_case_catcode:Nn #1
+          {
+            A { #2 {#1} }
+            . { #2 {#1} }
+            $ { \__cjkxs_math_edge:N #2 }
+            \scan_stop: { \__cjkxs_label_command:NNnn #1 #2 {#3} {#4} }
+          }
+      }
+      { \__cjkxs_edge:Nnn #2 {#3} {#1} }
+  }
+
+\cs_new_protected:Npn \__cjkxs_label_command:NNnn #1#2#3#4
+  {
+    \clist_if_in:nnTF
+      { \textbf, \textit, \texttt, \textrm, \textsf,
+        \textnormal, \emph, \mbox } {#1}
+      { \exp_args:NNne \__cjkxs_edge:Nnn #2 {#3} { \tl_item:nn {#4} { 2 } } }
+      { \exp_args:Ne \__cjkxs_lookup:nN { \cs_to_str:N #1 } #2 }
+  }
+
 \cs_new:Npn \__cjkxs_if_text:T #1
   { \bool_if:NT \l__cjkxs_active_bool { \mode_if_horizontal:T {#1} } }
 
@@ -558,6 +630,28 @@
       {
         \int_compare:nNnT { \tex_spacefactor:D } = { \c__cjkxs_sf_normal_int }
           { \__cjkxs_past_nobreak:NT \__cjkxs_if_cjk_kern:T {#1} }
+      }
+  }
+
+\cs_new_protected:Npn \XSpacingBefore #1
+  {
+    \__cjkxs_after_japanese:n
+      { \__cjkxs_edge:Nnn \__cjkxs_try:n { 1 } {#1} }
+  }
+\cs_new_protected:Npn \XSpacingAfter #1
+  { \__cjkxs_if_text:T { \__cjkxs_edge:Nnn \__cjkxs_mark:n { -1 } {#1} } }
+
+\cs_new_protected:Npn \__cjkxs_mark:n #1
+  {
+    \int_compare:nNnT { \getxspcode {#1} } > { 1 }
+      { \cjkxs@mark }
+  }
+\cs_new_protected:Npn \cjkxs@mark
+  {
+    \__cjkxs_if_text:T
+      {
+        \__cjkxs_if_box:TF
+          { \tex_spacefactor:D = \c__cjkxs_sf_box_int } { }
       }
   }
 
@@ -607,6 +701,11 @@
 % etoolbox reads patched definitions again with LaTeX2e catcodes.
 % Use ordinary control sequence names at the interface.
 \cs_new_eq:NN \cjkxs@utf \codepoint_str_generate:n
+\cs_new_protected:Npn \cjkxs@boxend
+  {
+    \bool_if:NT \l__cjkxs_active_bool
+      { \__cjkxs_if_western:T { \group_insert_after:N \cjkxs@mark } }
+  }
 \ExplSyntaxOff
 
 % LaTeX2e interfaces
@@ -615,6 +714,10 @@
 \def\cjkxs@failed#1{%
   \PackageError{cjkxspacing}{Unsupported definition of \string#1}%
     {Check the versions of LaTeX and the package defining \string#1.}}
+\def\cjkxs@skipped#1{%
+  \PackageWarningNoLine{cjkxspacing}%
+    {Skipping automatic spacing for \string#1\MessageBreak
+     because its definition has changed}}
 
 % Insert the two calls at the CJK dispatch itself.  This leaves ordinary
 % inputenc characters, protected writes and PDF strings untouched.
@@ -638,5 +741,9 @@
   {\cjkxs@before{\cjkxs@utf{(#1)*256+(#2)}}}{}{\cjkxs@failed\Unicode}
 \expandafter\patchcmd\csname Unicode \endcsname
   {\CJK@ignorespaces}{\cjkxs@after}{}{\cjkxs@failed\Unicode}
+
+\expandafter\patchcmd\csname mbox \endcsname
+  {\hbox{#1}}{\XSpacingBefore{#1}\hbox{#1\cjkxs@boxend}}%
+  {}{\cjkxs@skipped\mbox}
 
 \endinput

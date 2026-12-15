@@ -1,0 +1,23 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+\input cjkxspacing-test.tex
+\documentclass{report}
+\usepackage[whole]{cjkxspacing}
+\input{checks.tex}
+\newcommand*\badge[1]{%
+  \XSpacingBefore{#1}%
+  \raise.2ex\hbox{#1}%
+  \XSpacingAfter{#1}}
+\begin{document}
+\checkglue{2}{新\badge{API}版}
+\checkglue{0}{新\badge{和文}版}
+\checkglue{1}{新\badge{+ABC}版}
+\checkglue{1}{新\badge{ABC+}版}
+\checkglue{0}{新\badge{}版}
+\checkglue{0}{新\badge{ API }版}
+\checkglue{0}{X\badge{API}Y}
+\checkglue{0}{新 \badge{API} 版}
+\checkglue{2}{新\nobreak\badge{API}\nobreak 版}
+{\xspcode`+=3 \checkglue{2}{新\badge{+ABC+}版}}
+{\noautoxspacing \checkglue{0}{新\badge{API}版}}
+\end{document}
