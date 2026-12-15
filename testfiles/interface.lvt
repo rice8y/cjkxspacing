@@ -1,0 +1,30 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+\input regression-test.tex
+\documentclass[10pt]{article}
+\usepackage[whole]{cjkxspacing}
+\newcommand*\reportwidth[2]{%
+  \setbox0=\hbox{#2}%
+  \begingroup
+    \noautoxspacing
+    \setbox2=\hbox{#2}%
+    \TYPE{#1 = \the\dimexpr\wd0-\wd2\relax}%
+  \endgroup}
+\begin{document}
+% Load fonts and CJK planes before recording the public API results.
+\setbox0=\hbox{語A語}
+\START
+\TYPE{Default glue = \the\xkanjiskip}
+\TYPE{Mode = \the\currentxspacingmode}
+\TYPE{Codes = \getxspcode{+}, \getxspcode{[}, \getxspcode{]}, \getxspcode{A}}
+\reportwidth{Both sides}{語A語}
+{\xspcode`A=1 \reportwidth{Before only}{語A語}}
+{\inhibitxspcode"8A9E=2
+ \TYPE{Japanese code = \getinhibitxspcode{語}}
+ \reportwidth{After only}{語A語}}
+{\noautoxspacing
+ \TYPE{Local mode = \the\currentxspacingmode}
+ \reportwidth{Disabled}{語A語}}
+\TYPE{Restored code = \getinhibitxspcode{語}}
+\reportwidth{Restored}{語A語}
+\end{document}

@@ -1,0 +1,17 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+Default glue = 2.5pt plus 1.0pt minus 1.0pt
+Mode = 1
+Codes = 0, 1, 2, 3
+Both sides = 5.0pt
+Before only = 2.5pt
+Japanese code = 2
+After only = 2.5pt
+Local mode = 0
+Disabled = 0.0pt
+Restored code = 3
+Restored = 5.0pt
+(interface.aux)
+***************
+Compilation 1 of test file completed with exit status 0
+Compilation 2 of test file completed with exit status 0
