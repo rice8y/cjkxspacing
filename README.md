@@ -1,6 +1,6 @@
 # cjkxspacing
 
-`cjkxspacing` extends [bxcjkjatype](https://github.com/zr-tex8r/BXcjkjatype) with pTeX-style controls for spacing between Japanese and Western text in pdfLaTeX.
+`cjkxspacing` extends [BXcjkjatype](https://github.com/zr-tex8r/BXcjkjatype) with pTeX-style controls for spacing between Japanese and Western text in pdfLaTeX.
 
 ## Installation
 
