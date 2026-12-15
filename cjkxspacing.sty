@@ -701,6 +701,7 @@
 % etoolbox reads patched definitions again with LaTeX2e catcodes.
 % Use ordinary control sequence names at the interface.
 \cs_new_eq:NN \cjkxs@utf \codepoint_str_generate:n
+\cs_new:Npn \cjkxs@ifactive { \bool_if:NT \l__cjkxs_active_bool }
 \cs_new_protected:Npn \cjkxs@cite
   { \__cjkxs_after_japanese:n { \__cjkxs_peek: } }
 \cs_new_protected:Npn \cjkxs@boxend
@@ -748,7 +749,43 @@
   {\hbox{#1}}{\XSpacingBefore{#1}\hbox{#1\cjkxs@boxend}}%
   {}{\cjkxs@skipped\mbox}
 
+% #1 is the displayed text.  Only #2 does any typesetting.
+\long\def\cjkxs@span#1#2{\XSpacingBefore{#1}#2\XSpacingAfter{#1}}
+
+% \ref and \pageref select the first two fields of a resolved label.
+% Let other selectors and undefined labels pass through unchanged.
+\def\cjkxs@setref#1#2#3#4{%
+  \let\cjkxs@field\relax
+  \cjkxs@ifactive{%
+    \unless\ifx#2\relax
+      \ifx#3\@firstoffive  \let\cjkxs@field\@firstoftwo  \fi
+      \ifx#3\@secondoffive \let\cjkxs@field\@secondoftwo \fi
+    \fi}%
+  \ifx\cjkxs@field\relax
+    #1#2#3{#4}%
+  \else
+    \expandafter\cjkxs@reftext#2\@nil{#1#2#3{#4}}%
+  \fi}
+\long\def\cjkxs@reftext#1#2#3\@nil{%
+  \expandafter\cjkxs@span\expandafter{\cjkxs@field{#1}{#2}}}
+
+% Observe the delimiters chosen by amsmath only while setting \eqref.
+\def\cjkxs@tagform#1{%
+  \begingroup
+    \let\cjkxs@maketag\maketag@@@
+    \def\maketag@@@##1{\cjkxs@span{##1}{\cjkxs@maketag{##1}}}%
+    \tagform@{#1}%
+  \endgroup}
+
 \AddToHook{begindocument/end}{%
-  \pretocmd\@cite{\cjkxs@cite}{}{\cjkxs@skipped\@cite}}
+  \pretocmd\@cite{\cjkxs@cite}{}{\cjkxs@skipped\@cite}%
+  \let\cjkxs@orig@ref\@setref
+  \def\@setref{\cjkxs@setref\cjkxs@orig@ref}%
+  \ifdefined\maketag@@@
+    \ifcsdef{eqref }{%
+      \expandafter\patchcmd\csname eqref \endcsname
+        {\tagform@}{\cjkxs@tagform}{}{\cjkxs@skipped\eqref}%
+    }{}%
+  \fi}
 
 \endinput

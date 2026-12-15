@@ -1,0 +1,164 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+% The first pass writes real labels and citations. Run the measurements
+% only on the second pass, with and without PDF links.
+\ifdefined\kanjiskip
+  \documentclass[dvipdfmx]{jarticle}
+\else
+  \documentclass{article}
+  \usepackage[whole]{bxcjkjatype}
+  \ifdefined\LateSpacing\else\usepackage{cjkxspacing}\fi
+\fi
+\usepackage{amsmath,url}
+\ifdefined\WithLinks
+  \usepackage{hyperref}
+  \ifdefined\kanjiskip\usepackage{pxjahyper}\fi
+\fi
+\ifdefined\LateSpacing\usepackage{cjkxspacing}\fi
+\input{checks.tex}
+\newcommand*\term{API}
+\newcommand*\witharg[1]{\texttt{#1}}
+\newcommand*\plusword{+ABC}
+\ifdefined\kanjiskip\else
+  \DeclareXSpacingCommand{\term}
+  \DeclareXSpacingCommand{\witharg}
+  \DeclareXSpacingCommand[+]{\plusword}
+\fi
+\newcounter{custom}
+\setcounter{custom}{12}
+\edef\savednumbers{\thecustom/\arabic{custom}/\number\value{custom}/\the\value{custom}}
+\def\expectednumbers{12/12/12/12}
+\ifx\savednumbers\expectednumbers\else\errmessage{Broken counter expansion}\fi
+\makeatletter
+\def\customtags{\def\tagform@##1{\maketag@@@{[##1]}}}
+\makeatother
+\begin{document}
+\tableofcontents
+\section{新\term 版}\label{intro}
+\begin{equation} x=y \label{eq}\end{equation}
+第\ref{intro}節、式\eqref{eq}と文献\cite{paper}を参照。
+\ifdefined\WithLinks
+  詳細は\href{https://example.org/a_b?q=1&v=2#part}{API}を参照。
+\fi
+\par
+詳細は\url{https://example.org/a_b?q=1&v=2#part}を参照。\par
+\ifdefined\CheckResolved
+  \checkglue{1}{第\ref{intro}}
+  \checkglue{1}{\ref{intro}節}
+  \checkglue{2}{第\ref{intro}節}
+  \checkglue{2}{第\pageref{intro}頁}
+  \checkglue{2}{第\ref*{intro}節}
+  \checkglue{2}{第\pageref*{intro}頁}
+  \checkglue{2}{式\eqref{eq}より}
+  \checkglue{2}{文献\cite{paper}を}
+  \checkglue{2}{文献\cite[p.~1]{paper}を}
+  % Isolate each side, including a nonbreaking boundary in the source.
+  \checkglue{1}{日本語\cite{paper}}
+  \checkglue{1}{\cite{paper}の}
+  \checkglue{1}{日本語\nobreak\cite{paper}．}
+  \checkglue{1}{\cite{paper}\nobreak の}
+  \checkglue{2}{日本語\nobreak\cite[p.~1]{paper}の}
+  \checkglue{0}{日本語。\nobreak\cite{paper}}
+  \checkglue{0}{「\nobreak\cite{paper}」}
+  \checkglue{1}{ABC~\cite{paper}の}
+  \checkglue{1}{図\nobreak\ref{intro}}
+  \checkglue{0}{X\nobreak\ref{intro}}
+  \checkglue{2}{式\nobreak\eqref{eq}より}
+  \checkglue{2}{新\nobreak\mbox{API}版}
+  {\xspcode`[=0 \checkglue{0}{日本語\nobreak\cite{paper}}}
+  {\xspcode`]=0 \checkglue{0}{\cite{paper}\nobreak の}}
+  {\inhibitxspcode`語=2 \checkglue{0}{日本語\nobreak\cite{paper}}}
+  {\noautoxspacing \checkglue{0}{日本語\nobreak\cite{paper}の}}
+  \checklines{2}{語\cite{paper}}
+  \checklines{1}{語\nobreak\cite{paper}}
+  \checklines{1}{\cite{paper}\nobreak 語}
+  \checkglue{2}{詳しくは\url{https://example.org}を}
+  \checkglue{0}{「\ref{intro}」}
+  \checkglue{0}{第 \ref{intro} 節}
+  \checkglue{0}{A\ref{intro}B}
+  \checkglue{2}{第\ref{intro}\ref{intro}節}
+  \checkglue{2}{第\arabic{section}節}
+  \checkglue{2}{第\roman{custom}節}
+  \checkglue{2}{第\Roman{custom}節}
+  \checkglue{2}{付録\alph{custom}参照}
+  \checkglue{2}{付録\Alph{custom}参照}
+  {\renewcommand*\thecustom{\Roman{custom}}\checkglue{2}{第\thecustom 節}}
+  {\xspcode`L=0 \checkglue{0}{付録\Alph{custom}参照}}
+  \checkglue{2}{第\thesection 節}
+  \checkglue{2}{第\thesubsection 項}
+  \checkglue{2}{第\thepage 頁}
+  \checkglue{2}{第\thecustom 節}
+  \checkglue{2}{第\the\value{custom}節}
+  \checkglue{2}{第\number\value{custom}節}
+  {\xspcode`1=0
+   \checkglue{0}{第\ref{intro}節}
+   \checkglue{0}{第\thesection 節}
+   \checkglue{0}{第\thepage 頁}
+   \checkglue{1}{第\arabic{custom}節}
+   \checkglue{1}{第\thecustom 節}
+   \checkglue{1}{第\the\value{custom}節}
+   \checkglue{1}{第\number\value{custom}節}}
+  {\xspcode`(=0 \xspcode`)=0 \checkglue{0}{式\eqref{eq}より}}
+  {\customtags
+   \xspcode`(=0 \xspcode`)=0 \checkglue{2}{式\eqref{eq}より}
+   \xspcode`[=0 \checkglue{1}{式\eqref{eq}より}
+   \xspcode`]=0 \checkglue{0}{式\eqref{eq}より}}
+  {\xspcode`[=0 \xspcode`]=0 \checkglue{0}{文献\cite{paper}を}}
+  \checkglue{2}{新\term 版}
+  \checkglue{2}{新\term{}版}
+  \checkglue{2}{新\witharg{API}版}
+  \checkglue{1}{新\plusword 版}
+  {\xspcode`+=3 \checkglue{2}{新\plusword 版}}
+  \checkglue{2}{新\mbox{API}版}
+  \checkglue{0}{新\mbox{ API }版}
+  \checkglue{1}{新\mbox{ API}版}
+  \checkglue{2}{式\mbox{$x$}より}
+  \checkglue{0}{新\mbox{}版}
+  \checkglue{0}{新\mbox{和文}版}
+  \checkglue{2}{新\mbox{\term}版}
+  \checkglue{1}{新\mbox{\textbf{API}}版}
+  {\noautoxspacing
+   \checkglue{0}{第\ref{intro}節と文献\cite{paper}を}
+   \checkglue{0}{新\term 版}}
+  {\inhibitxspcode`第=0 \checkglue{1}{第\ref{intro}節}}
+  \ifdefined\WithLinks
+    \checkglue{2}{新\href{https://example.org}{API}版}
+    \checkglue{0}{新\href{https://example.org}{ API }版}
+    \checkglue{1}{新\href{https://example.org}{API }版}
+    \checkglue{1}{新\href{https://example.org}{ API}版}
+    \checkglue{2}{新\href{https://example.org}{\textbf{API}}版}
+    \checkglue{0}{新\href{https://example.org}{和文}版}
+    \checkglue{2}{新\href{https://example.org}{A和}版}
+    \checkglue{2}{新\href{https://example.org}{和B}版}
+    \checkglue{2}{新\nolinkurl{https://example.org}版}
+    {\noautoxspacing\checkglue{0}{新\href{https://example.org}{API}版}}
+  \fi
+  \ifdefined\kanjiskip\else
+    \checkglue{0}{第\CJKecglue\ref{intro}\CJKecglue 節}
+    \checkglue{0}{日\CJKecglue\term\CJKecglue 本}
+    \def\unregistered{API}
+    \checkglue{1}{新\unregistered 版}
+    {\DeclareXSpacingCommand{\unregistered}\checkglue{2}{新\unregistered 版}}
+    \checkglue{1}{新\unregistered 版}
+    \edef\savedterm{\term}\def\expectedterm{API}
+    \ifx\savedterm\expectedterm\else\errmessage{Changed macro expansion}\fi
+    % Each check typesets the text twice. Lookahead must not run the macro.
+    \newcount\termcalls
+    \protected\def\countedterm{\global\advance\termcalls by 1\relax API}
+    \DeclareXSpacingCommand{\countedterm}
+    \checkglue{2}{新\countedterm 版}
+    \assertnum{\termcalls}{2}
+    {\xspcode`A=0 \checkglue{1}{新\mbox{API}版}}
+    \ifdefined\WithLinks
+      {\xspcode`A=0 \checkglue{1}{新\href{https://example.org}{API}版}}
+      \checkglue{2}{新\href{https://example.org}{\term}版}
+    \fi
+  \fi
+  \typeout{PASS: \the\checks\space command checks}
+\else
+  \typeout{PASS: first pass}
+\fi
+\begin{thebibliography}{1}
+\bibitem{paper} Example.
+\end{thebibliography}
+\end{document}
