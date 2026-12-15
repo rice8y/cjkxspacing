@@ -1,0 +1,30 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+% Compare two boxes in the same font. Their width difference should be
+% exactly 4pt per boundary, independent of glyph metrics and JFM glue.
+\newcount\checks
+\newdimen\baselinewidth
+\newcommand*\checkglue[2]{%
+  \begingroup
+    \xkanjiskip=0pt\relax
+    \setbox0=\hbox{#2}%
+    \baselinewidth=\wd0
+    \xkanjiskip=4pt plus 2pt minus 1pt\relax
+    \setbox0=\hbox{#2}%
+    \dimen0=\dimexpr\wd0-\baselinewidth\relax
+    \ifdim\dimen0=\dimexpr 4pt*(#1)\relax\else
+      \errmessage{Expected #1 skips, measured \the\dimen0 for \detokenize{#2}}%
+    \fi
+  \endgroup
+  \global\advance\checks by 1\relax}
+\newcommand*\assertnum[2]{%
+  \ifnum#1=#2\relax\else
+    \errmessage{Expected #2 for \detokenize{#1}, got \number#1}%
+  \fi
+  \global\advance\checks by 1\relax}
+% The two runs fit separately, but not together. A nonbreaking boundary
+% must keep them on a single (intentionally overfull) line.
+\newcommand*\checklines[2]{%
+  \setbox0=\vbox{\hsize=14pt \parindent=0pt \rightskip=0pt plus 1fil
+    \hfuzz=40pt #2\par
+    \assertnum{\prevgraf}{#1}}}

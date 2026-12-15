@@ -1,0 +1,85 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+% Run this same file on pdfLaTeX and on the pLaTeX reference engine.
+\ifdefined\kanjiskip
+  \documentclass{jarticle}
+\else
+  \documentclass{article}
+  \usepackage[whole]{bxcjkjatype}
+  \usepackage{cjkxspacing}
+\fi
+\input{checks.tex}
+\begin{document}
+\checkglue{0}{日本語}
+\checkglue{0}{office123}
+\checkglue{1}{日A}
+\checkglue{1}{A日}
+\checkglue{2}{あabcい}
+\checkglue{2}{あ123い}
+\checkglue{2}{あfiい}
+\checkglue{4}{A日B本C}
+\checkglue{2}{日{abc}語}
+\checkglue{2}{A{日}B}
+\checkglue{2}{あ\TeX い}
+\checkglue{2}{あ\LaTeX い}
+\checkglue{2}{あ\textbf{ABC}い}
+\checkglue{2}{あ\textit{abc}い}
+\checkglue{2}{あ\texttt{123}い}
+\checkglue{2}{A\textbf{日}B}
+\checkglue{2}{日$x^2$本}
+\checkglue{2}{日\(x\)本}
+\checkglue{0}{日 A 本}
+\checkglue{0}{日\hspace{2pt}A\hspace{2pt}本}
+\checkglue{0}{日\kern1pt A\kern1pt 本}
+\checkglue{0}{日+本}
+\checkglue{0}{日/本}
+\checkglue{0}{日!本}
+\checkglue{0}{日\%本}
+\checkglue{1}{日.本}
+\checkglue{1}{日,本}
+\checkglue{1}{日:本}
+\checkglue{1}{日;本}
+\checkglue{2}{日(本)語}
+\checkglue{2}{日\nobreak[1]\nobreak 語}
+\checkglue{1}{日\nobreak A}
+\checkglue{1}{A\nobreak 日}
+\checkglue{2}{日\nobreak\textbf{A}日}
+\checklines{1}{日\nobreak\textbf{A}}
+\checkglue{0}{日\nobreak\textbf{日}日}
+\checkglue{1}{日\nobreak\textbf{+A}日}
+\checkglue{0}{。\nobreak\textbf{A}。}
+\checkglue{0}{日\nobreak 本}
+\checkglue{0}{日\nobreak+\nobreak 本}
+\checkglue{0}{日\nobreak\hskip 1pt A}
+\checkglue{0}{A\hskip 1pt\nobreak 日}
+\checkglue{2}{日[本]語}
+\checkglue{0}{A、B。C}
+\checkglue{0}{A「B」C}
+\checkglue{0}{A（B）C}
+\checkglue{0}{A！B？C}
+\checkglue{0}{A・B…C}
+\checkglue{2}{AーB}
+\assertnum{\currentxspacingmode}{1}
+{\noautoxspacing
+ \assertnum{\currentxspacingmode}{0}
+ \checkglue{0}{日A本}
+ {\autoxspacing\checkglue{2}{日A本}}
+ \checkglue{0}{日A本}}
+\checkglue{2}{日A本}
+{\xspcode`+=3 \checkglue{2}{日+本}}
+\checkglue{0}{日+本}
+{\xspcode`\%=3 \checkglue{2}{日\%本}}
+% Verify the two directions separately for all 16 pairs of table entries.
+\def\pair#1#2#3#4{%
+  \begingroup
+    \xspcode`A=#1\relax
+    \inhibitxspcode`日=#2\relax
+    \checkglue{#3}{日A}\checkglue{#4}{A日}%
+  \endgroup}
+\pair0000 \pair0100 \pair0200 \pair0300
+\pair1000 \pair1110 \pair1200 \pair1310
+\pair2000 \pair2100 \pair2201 \pair2301
+\pair3000 \pair3110 \pair3201 \pair3311
+\checkglue{2}{日A日}
+\typeout{PASS: \the\checks\space compatibility checks}
+\end{document}

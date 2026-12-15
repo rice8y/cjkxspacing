@@ -1,0 +1,11 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+\input regression-test.tex
+% The first run writes the labels and bibliography used by commands.tex.
+\IfFileExists{\jobname.aux}{\def\CheckResolved{1}}{}
+% Capture only the result. The checks themselves abort on a mismatch.
+% This keeps font names, paths and first-pass warnings out of the baseline.
+\AddToHook{enddocument/end}{%
+  \START
+  \TYPE{Assertions passed: \the\checks}%
+}
