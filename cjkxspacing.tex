@@ -1,16 +1,11 @@
 % Copyright (C) 2026 Eito Yoneyama
 % SPDX-License-Identifier: LPPL-1.3c-or-later
-\documentclass[a4paper]{ltxdoc}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern,tgpagella,booktabs,upquote}
+\documentclass{ltxdoc}
+\usepackage{booktabs,upquote}
 \usepackage[whole]{cjkxspacing}
-\usepackage[hmargin=30mm,top=22mm,bottom=24mm]{geometry}
-\usepackage{xcolor}
 
-\definecolor{link}{RGB}{25,74,132}
+\NewDocElement[idxtype=option,printtype=]{Option}{option}
 \newcommand*\pkg[1]{\mbox{\textsf{#1}}}
-\linespread{1.03}
-\setlength{\intextsep}{8pt plus 2pt minus 2pt}
 
 % A short rule occupies exactly the glue inserted by the package.
 \ExplSyntaxOn
@@ -21,7 +16,7 @@
       { \leaders \hrule height -1.6pt depth 2.2pt \SavedInsert }
   }
 
-% In T1 the backtick slot normally prints an opening quotation mark.
+% Keep the backtick literal in character assignments.
 \cs_new_protected:Npn \PrintCode #1
   {
     \tl_set:Nn \l_tmpa_tl {#1}
@@ -30,18 +25,12 @@
   }
 \ExplSyntaxOff
 
-% The output column uses the same input as the listing.
-\newcounter{exampleline}
+% Typeset each example from the tokens shown in the left column.
 \newenvironment{examples}
-  {\par\medskip\setcounter{exampleline}{0}%
-   \parindent=0pt\parskip=2pt\endlinechar=-1\relax}
+  {\par\medskip\parindent=0pt\parskip=2pt\endlinechar=-1\relax}
   {\par\medskip}
-\newcommand*\PrintLine[1]{%
-  \par\stepcounter{exampleline}\noindent
-  \llap{\scriptsize\color{black!65}\arabic{exampleline}\hspace{8pt}}%
-  \makebox[.56\linewidth][l]{\small\ttfamily\noautoxspacing\PrintCode{#1}}}
 \NewDocumentCommand\Example{ov}{%
-  \PrintLine{#2}%
+  \noindent\makebox[.66\linewidth][l]{\MacroFont\noautoxspacing\PrintCode{#2}}%
   \IfNoValueTF{#1}{\scantokens{#2}}{#1{\scantokens{#2}}}\par}
 \newcommand*\ShortLine[1]{\parbox[t]{80.5pt}{\raggedright #1}}
 
@@ -62,61 +51,75 @@
 
 \begin{document}
 \GetFileInfo{cjkxspacing.sty}
-\hypersetup{linkcolor=link,pdftitle={The cjkxspacing package},
-  pdfauthor={Eito Yoneyama}}
-\begin{center}
-  {\LARGE The \pkg{cjkxspacing} package\par}
-  \medskip
-  Eito Yoneyama\qquad \fileversion\qquad \filedate
-\end{center}
+\hypersetup{hidelinks}
+\title{The \pkg{cjkxspacing} package}
+\author{Eito Yoneyama}
+\date{\filedate\qquad\fileversion}
+\maketitle
 
-\noindent
-\pkg{cjkxspacing} adds p\TeX-style spacing between Japanese and Western text in pdf\LaTeX.
-It loads \pkg{bxcjkjatype} and forwards the |whole| option to wrap the document body in |CJK*|.
+\begin{abstract}
+\pkg{cjkxspacing} provides p\TeX-style spacing between Japanese and
+Western text in pdf\LaTeX{} using \pkg{bxcjkjatype}.
+\end{abstract}
 
-\begin{center}
-\begin{tabular}{@{}l@{\qquad}l@{}}
-Whole document                  & |\usepackage[whole]{cjkxspacing}|\\[4pt]
-Other \pkg{bxcjkjatype} options & |\usepackage[whole,scale=0.9]{bxcjkjatype}|\\
-                                & |\usepackage{cjkxspacing}|\\[4pt]
-Class loads \pkg{bxcjkjatype}   & |\documentclass[pdflatex,ja=standard]{bxjsarticle}|\\
-                                & |\usepackage{cjkxspacing}|
-\end{tabular}
-\end{center}
-For selected passages, omit |whole| and use
-{\noautoxspacing|\begin{uCJK}付録A\end{uCJK}|} in the text.
+\section{Loading the package}
+
+\DescribeOption{whole}
+For Japanese throughout the document, use
+\begin{quote}
+|\usepackage[whole]{cjkxspacing}|
+\end{quote}
+This loads \pkg{bxcjkjatype} with the |whole| option, which encloses the
+document body in |CJK*|. To specify other options, load \pkg{bxcjkjatype} first.
+\begin{quote}
+|\usepackage[whole,scale=0.9]{bxcjkjatype}|\\
+|\usepackage{cjkxspacing}|
+\end{quote}
+With BXJS, |ja=standard| already loads \pkg{bxcjkjatype} with |whole|.
+\begin{quote}
+|\documentclass[pdflatex,ja=standard]{bxjsarticle}|\\
+|\usepackage{cjkxspacing}|
+\end{quote}
+\DescribeEnv{uCJK}
+For short passages, omit |whole| and use
+{\noautoxspacing|\begin{uCJK}付録A\end{uCJK}|}.
 
 \section{Automatic spacing}
-Short rules mark \cmd{\xkanjiskip}. An explicit space suppresses automatic glue.
+
+\DescribeMacro{\xkanjiskip}
+Short rules mark \cmd{\xkanjiskip}, which defaults to a quarter of the
+Japanese character width at load time. An explicit space suppresses this glue.
 \begin{examples}\MarkGlue
 \Example!\the\xkanjiskip!
 \Example!用紙はA4判とする。!
+\Example!用紙は A4 判とする。!
 \Example!{\xkanjiskip=5pt 用紙はA4判とする。}!
 \Example!{\noautoxspacing 用紙はA4判とする。}!
 \end{examples}
-The default is a quarter of the Japanese character width at load time.
-With BXJS, use \cmd{\setxkanjiskip}\marg{glue} to preserve a setting
-across font size changes.
+With BXJS, \cmd{\setxkanjiskip}\marg{glue} preserves the setting across size changes.
 
-\cmd{\noautoxspacing} inserts zero glue until the group ends or
-\cmd{\autoxspacing} restores normal spacing. |\the\currentxspacingmode| returns 1
-for on and 0 for off.
+\DescribeMacro{\noautoxspacing}
+\cmd{\noautoxspacing} substitutes zero glue for \cmd{\xkanjiskip}.
 
-Even zero glue permits a line break. \cmd{\nobreak} prevents the break
-and preserves the glue.
-\begin{examples}
-\Example[\ShortLine]!コードの意味を表\ref{tab:codes}に示す。!
-\Example[\ShortLine]!コードの意味を表\nobreak\ref{tab:codes}に示す。!
-\end{examples}
+\DescribeMacro{\autoxspacing}
+\cmd{\autoxspacing} restores normal spacing. Both settings are local.
 
+\DescribeMacro{\currentxspacingmode}
+|\the\currentxspacingmode| returns 1 for on and 0 for off.
+
+\newpage
 \section{Character codes}
-Both spacing codes must permit glue in the given order.
+
+Glue is inserted only if both characters permit it. In 第2, for example,
+第 and |2| must both allow the order ``Japanese to Western'' (Table~\ref{tab:codes}).
 \begin{quote}
+\DescribeMacro{\xspcode}
 \cmd{\xspcode}\meta{8-bit Western code}|=|\meta{spacing code}\\
+\DescribeMacro{\inhibitxspcode}
 \cmd{\inhibitxspcode}\meta{Japanese Unicode code point}|=|\meta{spacing code}
 \end{quote}
-Assignments are local. |\inhibitxspcode`|第|=2| and |\inhibitxspcode"7B2C=2|
-are equivalent.
+Assignments are local. |\inhibitxspcode`|第|=2| and
+|\inhibitxspcode"7B2C=2| are equivalent.
 \begin{table}[h]
 \centering
 \caption{Spacing codes (glue enlarged to 5\,pt).}
@@ -124,7 +127,7 @@ are equivalent.
 \smallskip
 \xkanjiskip=5pt\relax\MarkGlue
 \renewcommand{\arraystretch}{1.18}
-\begin{tabular*}{.94\linewidth}{@{\extracolsep{\fill}}clcc@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}clcc@{}}
 \toprule
 $n$ & Order allowing glue & |\xspcode`2=|$n$ & |\inhibitxspcode`|対|=|$n$\\
 \midrule
@@ -137,23 +140,27 @@ $n$ & Order allowing glue & |\xspcode`2=|$n$ & |\inhibitxspcode`|対|=|$n$\\
 \end{table}
 
 \noindent
-To close up 第2節 without affecting 表が2つ, suppress glue after 第 and before 節.
+Setting the code for |2| to zero affects both digits below.
+To close up 第2節 alone, suppress glue after 第 and before 節.
 \begin{examples}\MarkGlue
 \Example!第2節には表が2つある。!
 \Example!{\xspcode`2=0 第2節には表が2つある。}!
 \Example!\inhibitxspcode`第=2 \inhibitxspcode`節=1!
 \Example!第2節には表が2つある。!
 \end{examples}
-|\getxspcode{2}| and |\getinhibitxspcode{|第|}| expand to the current codes.
+\DescribeMacro{\getxspcode}
+|\getxspcode{2}| expands to the current code for the digit |2|.
 
-\newpage
-\begin{table}[!t]
+\DescribeMacro{\getinhibitxspcode}
+|\getinhibitxspcode{|第|}| gives the corresponding code for 第.
+
+\begin{table}[ht]
 \centering
 \caption{Default spacing codes.}
 \smallskip
-\begin{tabular*}{.94\linewidth}{@{\extracolsep{\fill}}cll@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}cll@{}}
 \toprule
-Code & Western characters & Japanese characters (examples)\\
+Code & Western characters & Japanese examples\\
 \midrule
 0 & All other ASCII characters         & —\quad …\quad 〜\\
 1 & |( [ `|                            & 、\quad 。\quad ）\quad 」\quad 』\quad 】\\
@@ -171,17 +178,26 @@ quote 「 takes glue only on the inside and the middle dot ・ takes none.
 \Example!{\inhibitxspcode`「=3 付録A「PDFの作成」}!
 \end{examples}
 
+\newpage
 \section{Text commands}
+
 Inline mathematics, counters, references and commands such as
 \cmd{\textbf}, \cmd{\mbox} and \cmd{\href} need no declaration.
 
-\medskip\noindent
-\cmd{\DeclareXSpacingCommand}\oarg{character}\marg{command}
+Even zero glue permits a line break. Use \cmd{\nobreak} to keep a reference
+with the preceding character while retaining the glue.
+\begin{examples}
+\Example[\ShortLine]!コードの意味を表\ref{tab:codes}に示す。!
+\Example[\ShortLine]!コードの意味を表\nobreak\ref{tab:codes}に示す。!
+\end{examples}
 
-\smallskip\noindent
-The declared ASCII character (default |A|) determines the spacing before
-the command without expanding it. The final printed character determines
-the spacing after it.
+\begin{quote}
+\DescribeMacro{\DeclareXSpacingCommand}
+\cmd{\DeclareXSpacingCommand}\oarg{character}\marg{command}
+\end{quote}
+To test for glue before \meta{command} without expanding it, supply a
+representative ASCII character (default |A|). The last printed character
+determines the spacing after \meta{command}.
 \begin{examples}\MarkGlue
 \Example!\newcommand*{\papersize}{A4}!
 \Example!用紙は\papersize 判とする。!
@@ -190,14 +206,24 @@ the spacing after it.
 \end{examples}
 
 \section{Citation brackets}
+
 By default, |[1]| takes glue on both sides. A following Japanese full stop
 blocks the second space.
 \begin{examples}\MarkGlue\SampleLabel
 \Example!詳細は文献\cite{key}を参照。!
 \Example!出典は文献\cite{key}。!
 \end{examples}
-Raised boxes hide the brackets. In the preamble, use either hook below
-or both, substituting the bracket commands of your citation style.
+A raised box hides the bracket from \pkg{cjkxspacing}. The following commands
+test the bracket without printing it.
+
+\DescribeMacro{\XSpacingBefore}
+\cmd{\XSpacingBefore}\marg{text} uses the first character for the left edge.
+
+\DescribeMacro{\XSpacingAfter}
+\cmd{\XSpacingAfter}\marg{text} uses the last character for the right edge.
+
+In the preamble, use either hook or both. Replace |openmark| and
+|closemark| with the bracket commands of your citation style.
 \begin{examples}\MarkGlue\SampleLabel\RaisedBrackets
 \Example!\newcommand*\openmark{\raise.3ex\hbox{[}}!
 \Example!\newcommand*\closemark{\raise.3ex\hbox{]}}!
@@ -206,12 +232,9 @@ or both, substituting the bracket commands of your citation style.
 \Example!\AddToHook{cmd/closemark/after}{\XSpacingAfter{]}}!
 \Example!詳細は文献\cite{key}を参照。!
 \end{examples}
-\cmd{\XSpacingBefore}\marg{text} and \cmd{\XSpacingAfter}\marg{text}
-use the first and last characters of \meta{text}, respectively, to determine
-spacing around a box. Neither prints its argument.
 
 \paragraph{Differences from p\TeX.}
 \pkg{cjkxspacing} applies settings as it reads the text. p\TeX{}
-uses the settings at the end of the paragraph or box. In CJK environments
-\pkg{cjkxspacing} adjusts \cmd{\sfcode}, which can affect interword spacing.
+uses those in effect at the end of the paragraph or box. In CJK environments,
+changes to \cmd{\sfcode} may affect interword spacing.
 \end{document}
