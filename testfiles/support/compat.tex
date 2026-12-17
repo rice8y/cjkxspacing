@@ -17,6 +17,22 @@
 \checkglue{2}{あabcい}
 \checkglue{2}{あ123い}
 \checkglue{2}{あfiい}
+% \char consumes a space that terminates a number. A second, explicit
+% space separates the glyph from the next Japanese character.
+\checkglue{2}{日\char65本}
+\checkglue{2}{日\char"41\relax 本}
+\checkglue{2}{日\char'101 本}
+\checkglue{2}{日\char65\space 本}
+\checkglue{1}{日\char65 \space 本}
+\checkglue{0}{日\char43本}
+\checkglue{0}{C\char43\relax 入門}
+\checkglue{1}{日\char43\char65本}
+\checkglue{1}{日\char65\char43本}
+\checkglue{1}{日\char40本}
+\checkglue{1}{日\char41本}
+{\xspcode43=3 \checkglue{2}{日\char43本}}
+{\xspcode65=1 \checkglue{1}{日\char65\relax 本}}
+{\xspcode65=2 \checkglue{1}{日\char65本}}
 \checkglue{4}{A日B本C}
 \checkglue{2}{日{abc}語}
 \checkglue{2}{A{日}B}
@@ -26,8 +42,70 @@
 \checkglue{2}{あ\textit{abc}い}
 \checkglue{2}{あ\texttt{123}い}
 \checkglue{2}{A\textbf{日}B}
+\checkglue{2}{新{\bfseries API}版}
+\checkglue{2}{新{\rmfamily API}版}
+\checkglue{2}{新{\ttfamily\bfseries API}版}
+\checkglue{2}{新{\itshape API}版}
+\checkglue{2}{新\textbf{\emph{API}}版}
+\checkglue{2}{新\mbox{\bfseries API}版}
+\checkglue{1}{新{\bfseries +API}版}
+\checkglue{0}{新{\bfseries 和文}版}
+\checkglue{0}{新{\bfseries\hskip0pt A}。}
 \checkglue{2}{日$x^2$本}
 \checkglue{2}{日\(x\)本}
+\checkglue{1}{変数\ensuremath{x}}
+\checkglue{1}{\ensuremath{x}を}
+\checkglue{2}{変数\ensuremath{x}を}
+\checkglue{2}{変数\mbox{\ensuremath{x}}を}
+\checkglue{0}{「\ensuremath{x}」}
+\checkglue{2}{変数\begin{math}x\end{math}を}
+% Only an unshifted box contributes its outside edges.
+\checkglue{2}{新\hbox{API}版}
+\checkglue{1}{新\hbox{API}}
+\checkglue{1}{\hbox{API}版}
+\checkglue{1}{新\hbox{+A}版}
+\checkglue{1}{新\hbox{A+}版}
+\checkglue{0}{新\hbox{ API }版}
+\checkglue{0}{新\hbox{日本語}版}
+\checkglue{2}{A\hbox{語}B}
+\checkglue{2}{新\hbox{A}\hbox{B}版}
+\checkglue{2}{新\empty\hbox{API}\empty 版}
+\checkglue{2}{新\hbox to 2em{A\hfil I}版}
+\checkglue{2}{新\hbox spread 1pt{A\hfil I}版}
+\checkglue{2}{新\hbox\bgroup API\egroup 版}
+\checkglue{2}{新\raise0pt\hbox{API}版}
+\checkglue{2}{新\lower0pt\hbox{API}版}
+\checkglue{2}{新\nobreak\hbox{API}\nobreak 版}
+\checklines{1}{日\nobreak\hbox{A}}
+\checklines{2}{\noindent\hbox{A}日}
+\checkglue{2}{新\hbox{\hbox{API}}版}
+\checkglue{1}{新\hbox{\textbf{API}}版}
+\checkglue{0}{新\raise.2ex\hbox{API}版}
+\checkglue{0}{新\lower.2ex\hbox{API}版}
+\checkglue{2}{新\raisebox{0pt}{API}版}
+\checkglue{2}{新\raisebox{0ex}[\height]{API}版}
+\checkglue{2}{新\raisebox{0pt}[\height][\depth]{API}版}
+\checkglue{2}{新\raisebox{\dimexpr\height-\height\relax}{API}版}
+\checkglue{1}{新\raisebox{0pt}{+A}版}
+\checkglue{1}{新\raisebox{0pt}{A+}版}
+\checkglue{1}{新\raisebox{0pt}{\textbf{API}}版}
+\checkglue{0}{新\raisebox{0pt}{日本語}版}
+\checkglue{2}{A\raisebox{0pt}{語}B}
+\checkglue{0}{A\raisebox{1sp}{語}B}
+\checkglue{2}{新\nobreak\raisebox{0pt}{API}\nobreak 版}
+\checkglue{0}{新\raisebox{0pt}{ API }版}
+\checkglue{0}{新\raisebox{0pt}{}版}
+\checkglue{0}{新\raisebox{1sp}{API}版}
+\checkglue{0}{新\raisebox{-.2ex}{API}版}
+% The math used to draw a text underline is internal to the command.
+\checkglue{0}{新\underline{API}版}
+\checkglue{0}{新\underline{API}\nobreak 版}
+\checkglue{0}{新\underbar{API}版}
+\checkglue{2}{新\underline{A日B}版}
+\checkglue{2}{新$\underline{x}$版}
+{\noautoxspacing
+ \checkglue{0}{新\hbox{API}版}
+ \checkglue{0}{新\raisebox{0pt}{API}版}}
 \checkglue{0}{日 A 本}
 \checkglue{0}{日\hspace{2pt}A\hspace{2pt}本}
 \checkglue{0}{日\kern1pt A\kern1pt 本}
@@ -40,6 +118,71 @@
 \checkglue{1}{日:本}
 \checkglue{1}{日;本}
 \checkglue{2}{日(本)語}
+% A closing delimiter must not inherit the preceding symbol's code.
+\checkglue{1}{(C++)入門}
+\checkglue{1}{(10\%)増}
+\checkglue{1}{[C++]を}
+\checkglue{1}{\textbf{[1]}を}
+\checkglue{1}{\textit{(C++)}を}
+\checkglue{1}{\mbox{(C++)}を}
+\checkglue{1}{\texttt{[1]}\nobreak を}
+\checkglue{1}{{\large (C++)}を}
+\checkglue{1}{OK!)を}
+\checkglue{0}{C++入門}
+{\def\lang#1{#1++}%
+ \checkglue{0}{\lang{C}入門}
+ \checkglue{1}{(\lang{C})入門}
+ \checkglue{0}{C++ \lang{C}入門}
+ \checkglue{0}{C\char43\relax 入門}}
+{\xspcode`)=0 \checkglue{0}{(C++)入門}
+ \xspcode`)=2 \checkglue{1}{(C++)入門}}
+% A capital before sentence punctuation must not change the decision.
+\checkglue{0}{OK!を}
+\checkglue{0}{OK?を}
+\checkglue{0}{OK!』}
+\checkglue{0}{OK?』}
+\checkglue{0}{ok!を}
+\checkglue{1}{OK.を}
+\checkglue{0}{\textbf{OK!}を}
+\checkglue{0}{Say OK!を}
+\checkglue{0}{Say OK?を}
+\checkglue{1}{Say OK.を}
+\checkglue{0}{Say~OK!を}
+\checkglue{0}{OK!{}を}
+\checkglue{0}{OK!\empty を}
+\checkglue{0}{OK!\textbf{日}}
+\checkglue{1}{(C++\relax)入門}
+\checkglue{0}{語 OK!を}
+\checkglue{1}{語OK!を}
+\checkglue{0}{。OK?を}
+\checkglue{0}{\textbf{Say OK!}を}
+\checkglue{0}{\textit{OK?}を}
+\checkglue{0}{\emph{\textbf{OK!}}を}
+\checkglue{0}{{\large OK?}を}
+\checkglue{0}{\mbox{OK!}を}
+\checkglue{0}{\raisebox{0pt}{OK?}を}
+\checkglue{0}{OK!\nobreak を}
+\checkglue{0}{OK?\penalty0\penalty10000 を}
+\checkglue{0}{OK!\penalty0を}
+\checkglue{1}{\textbf{(C++)}\penalty0を}
+\checkglue{0}{OK!\nolinebreak[3]を}
+\checkglue{0}{\textbf{OK!}\allowbreak を}
+\checkglue{1}{\textit{(C++)}\nobreak を}
+{\def\reply{OK!}\checkglue{0}{Say \reply を}
+ \protected\def\reply{OK?}\checkglue{0}{\reply を}
+ \ifdefined\kanjiskip\else\DeclareXSpacingCommand{\reply}\fi
+ \checkglue{1}{語\reply を}}
+% A user kern is never a character, even at 1/1000 em.
+\checkglue{0}{A\kern-.01pt を}
+\checkglue{0}{A\kern-.02pt を}
+{\frenchspacing
+ \checkglue{0}{OK!を}
+ \checkglue{1}{OK.を}
+ \nonfrenchspacing
+ \checkglue{0}{ok?を}}
+{\xspcode`!=3 \checkglue{1}{OK!を}}
+{\xspcode`?=2 \checkglue{1}{\textbf{OK?}を}}
+\checkglue{0}{OK!を}
 \checkglue{2}{日\nobreak[1]\nobreak 語}
 \checkglue{1}{日\nobreak A}
 \checkglue{1}{A\nobreak 日}
@@ -52,6 +195,38 @@
 \checkglue{0}{日\nobreak+\nobreak 本}
 \checkglue{0}{日\nobreak\hskip 1pt A}
 \checkglue{0}{A\hskip 1pt\nobreak 日}
+% Penalties are transparent to spacing but still govern line breaking.
+\checkglue{2}{第\nolinebreak 1章}
+\checkglue{1}{第\nolinebreak[1]1}
+\checkglue{1}{1\nolinebreak[1]章}
+\checkglue{2}{第\allowbreak 1\allowbreak 章}
+\checkglue{2}{第\linebreak[2]1\linebreak[2]章}
+\checkglue{2}{第\penalty0 1\penalty0 章}
+\checkglue{2}{第\penalty-50 1\penalty50 章}
+\checkglue{2}{第\penalty10000 1\penalty10000 章}
+\checkglue{1}{第\penalty\numexpr5000+5000\relax 1}
+\checkglue{2}{第\penalty-10\penalty0 1\penalty0\penalty-10 章}
+\checkglue{2}{第\nobreak\nobreak 1\nobreak\nobreak 章}
+\checkglue{2}{第\nobreak\textbf{1}\nobreak 章}
+\checkglue{2}{第\textbf{1\nobreak}章}
+\checkglue{2}{第\textit{1}\allowbreak 章}
+\checkglue{1}{第\textbf{1}\penalty0\kern0pt 章}
+\checkglue{1}{第\textbf{\emph{1}}\kern0pt 章}
+\checkglue{2}{第\allowbreak\mbox{1}\allowbreak 章}
+\checkglue{2}{第\mbox{\nolinebreak[3]1\nobreak}章}
+\checkglue{2}{第\mbox{\penalty-20\penalty0 1\penalty50}章}
+\checkglue{0}{第\mbox{\penalty0 +}章}
+\checkglue{0}{第\allowbreak+\allowbreak 章}
+\checkglue{0}{第\penalty0\hskip0pt 1\hskip0pt\penalty0 章}
+\checkglue{0}{第\penalty0\kern0pt 1\kern0pt\penalty0 章}
+\checklines{1}{日\nolinebreak[4]A}
+\checklines{1}{A\nolinebreak 日}
+\checklines{1}{日\penalty10000\penalty10000 A}
+\checklines{1}{A\penalty10000\penalty10000 日}
+\checklines{2}{日\allowbreak A}
+\checklines{2}{A\allowbreak 日}
+\checklines{1}{日\nobreak\ensuremath{x}}
+\checklines{1}{\ensuremath{x}\nobreak 日}
 \checkglue{2}{日[本]語}
 \checkglue{0}{A、B。C}
 \checkglue{0}{A「B」C}

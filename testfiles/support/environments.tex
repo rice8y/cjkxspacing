@@ -3,11 +3,61 @@
 \documentclass{article}
 \usepackage[autotilde,scale=0.9]{bxcjkjatype}
 \usepackage{cjkxspacing}
+\usepackage{xcolor}
 \input{checks.tex}
 \xspcode"2B=3
 \inhibitxspcode`漢=1
 \edef\oldsf{\the\sfcode`/}
+\newskip\wordspace
+\newskip\sentencespace
+\newskip\capitalspace
+\newdimen\westernwidth
+\newdimen\kernedwidth
+\newcount\calls
+\protected\def\languageName#1{\global\advance\calls by 1\relax#1++}
+\protected\def\plusSign{\relax\char43\relax}
+\NewDocumentCommand\pairName{mm}{\relax#1#2}
+\def\abbrev#1{#1++}
+\def\reply{OK!}
+\let\savedLanguageName\languageName
+\DeclareXSpacingCommand[C][1]{\languageName}
+\DeclareXSpacingCommand[+][0]{\plusSign}
+\DeclareXSpacingCommand[A][2]{\pairName}
+\DeclareXSpacingCommand[C][1]{\abbrev}
+\DeclareXSpacingCommand[O][0]{\reply}
+\def\westernsample{X!Y?Z)A]B}
+% Equal widths alone would miss opposite kerns around the same glyph.
+\newcommand*\checkglyph[1]{%
+  \setbox0=\hbox{#1\relax\assertnum{\lastnodetype}{0}}%
+  \assertnum{\knbccode\font`#1}{0}%
+  \assertnum{\knaccode\font`#1}{0}}
+\newcommand*\checkligature[1]{%
+  \setbox0=\hbox{#1\relax\assertnum{\lastnodetype}{7}}}
+\newcommand*\checkspace[2]{%
+  \checkskip{#1\space}{#2}%
+  \checkskip{#1 }{#2}}
+\newcommand*\checkskip[2]{%
+  \setbox0=\hbox{#1%
+    \ifdim\lastskip=#2\else\errmessage{Wrong space after \detokenize{#1}}\fi
+    \ifdim\gluestretch\lastskip=\gluestretch#2\else
+      \errmessage{Wrong stretch after \detokenize{#1}}\fi
+    \ifdim\glueshrink\lastskip=\glueshrink#2\else
+      \errmessage{Wrong shrink after \detokenize{#1}}\fi
+  }%
+  \global\advance\checks by 1\relax}
 \begin{document}
+\setbox0=\hbox{Word\space\global\wordspace=\lastskip}
+\setbox0=\hbox{Word!\space\global\sentencespace=\lastskip}
+\setbox0=\hbox{API\space\global\capitalspace=\lastskip}
+\setbox0=\hbox{\westernsample}\westernwidth=\wd0
+\setbox0=\hbox{AV}\kernedwidth=\wd0
+\ifx\languageName\savedLanguageName\else\errmessage{Changed command definition}\fi
+\edef\expandedName{\abbrev{C}}\def\expectedName{C++}
+\ifx\expandedName\expectedName\else\errmessage{Changed expansion}\fi
+\edef\oldprepend{\the\pdfprependkern}
+\edef\oldappend{\the\pdfappendkern}
+\edef\oldbefore{\the\knbccode\font33}
+\edef\oldafter{\the\knaccode\font33}
 \assertnum{\sfcode`/}{\oldsf}
 \assertnum{\getxspcode{A}}{3}
 \assertnum{\getxspcode{(}}{1}
@@ -16,6 +66,113 @@
 \assertnum{\getinhibitxspcode{「}}{2}
 \assertnum{\getinhibitxspcode{日}}{3}
 \begin{uCJK}
+  \assertnum{\pdfprependkern}{\oldprepend}
+  \assertnum{\pdfappendkern}{\oldappend}
+  \checkglyph{!}\checkglyph{?}\checkglyph{)}\checkglyph{]}
+  {\bfseries\checkglyph{!}\checkglyph{?}\checkglyph{)}\checkglyph{]}}
+  \setbox0=\hbox{\westernsample}\assertnum{\wd0}{\westernwidth}
+  % OT1 uses a ligature even for the two named punctuation commands.
+  \checkligature{!`}\checkligature{?`}
+  \checkligature{\textexclamdown}\checkligature{\textquestiondown}
+  \checkligature{¡}\checkligature{¿}
+  \checkligature{fi}\checkligature{ffi}\checkligature{---}
+  \checkligature{f\char105}\checkligature{\char102i}
+  \checkligature{\pairName{o}{f}i}
+  \setbox0=\hbox{A\char86}\assertnum{\wd0}{\kernedwidth}
+  \setbox0=\hbox{\char65V}\assertnum{\wd0}{\kernedwidth}
+  \setbox0=\hbox{\pairName{}{A}V}\assertnum{\wd0}{\kernedwidth}
+  % The same OT1 ligature may be entered as bytes or as a text command.
+  \checkspace{¡¿}\wordspace
+  \checkspace{¡¿.}\sentencespace
+  \checkspace{\textexclamdown\textquestiondown}\wordspace
+  \checkspace{!`?`}\wordspace
+  \checkspace{50\%.}\sentencespace
+  \checkspace{\textbf{Word.}}\sentencespace
+  \checkspace{\textit{API}}\capitalspace
+  \checkspace{\textcolor{red}{API}}\capitalspace
+  \checkglue{1}{caféを}
+  {\xspcode`+=0
+   \checkspace{C\char43\relax}\wordspace
+   \checkspace{\char"2B\relax}\wordspace
+   \checkspace{\char'53\relax}\wordspace
+   \checkskip{C\char43 \space}\wordspace
+   \checkskip{C\char43 }{0pt}%
+   \checkspace{C\char43.}\sentencespace
+   \checkspace{C\char43\relax.}\sentencespace
+   \checkspace{\char65\relax}\capitalspace
+   \checkspace{\char65\char80\char73.}\wordspace
+   % An argument count must not hide the punctuation of a literal macro.
+   \checkspace{\abbrev{C}.}\sentencespace
+   \checkglue{0}{\reply 語}%
+   % Each \checkspace or \checkglue typesets its argument twice.
+   \checkspace{\languageName{C}}\wordspace
+   \assertnum{\calls}{2}%
+   {\standardtilde\checkskip{\languageName{C}~}\wordspace}%
+   \checkspace{語\languageName{C}}\wordspace
+   \checkspace{C++ \languageName{C}}\wordspace
+   \assertnum{\calls}{7}%
+   \checkglue{1}{語\languageName{C}入門}%
+   \checkglue{0}{\languageName{C}入門}%
+   {\xspcode67=0 \checkglue{0}{語\languageName{C}入門}}%
+   {\xspcode43=3 \checkglue{2}{語\languageName{C}入門}}%
+   \assertnum{\calls}{15}%
+   \checkskip{C\plusSign\space}\wordspace
+   \checkglue{0}{語\plusSign 入門}%
+   \checkspace{\pairName{C}{++}}\wordspace
+   \checkspace{\pairName{Word}{!}}\sentencespace
+   \checkspace{\pairName{OK}{!}}\wordspace
+   \checkspace{\pairName{AP}{I}}\capitalspace
+   \checkspace{\pairName{C}{\char43\relax}}\wordspace
+   \checkspace{\pairName{C}{++}\nobreak}\wordspace
+   \checkspace{\pairName{C}{++}\relax}\wordspace
+   \checkspace{\pairName{C}{++}\plusSign}\wordspace
+   {\DeclareXSpacingCommand[+]{\pairName}%
+    \checkglue{0}{語\pairName{C}{++}}}%
+   \checkglue{1}{語\pairName{C}{++}}%
+   \checkspace{\pairName{C}{++}}\wordspace
+   \checkspace{(C++)}\wordspace
+   \checkspace{[C++]}\wordspace
+   \checkspace{C++}\wordspace
+   \checkspace{C++\nobreak}\wordspace
+   \checkspace{\textbf{C++}}\wordspace
+   \checkspace{C++.}\sentencespace
+   \checkspace{C++.\nobreak}\sentencespace
+   \checkspace{\textbf{C++.}}\sentencespace
+   \checkspace{\textcolor{red}{C++.}}\sentencespace
+   \checkspace{(C++.)}\sentencespace
+   \def\lang#1{#1++}%
+   \checkspace{\lang{C}}\wordspace
+   \checkspace{\lang{C}.}\sentencespace
+   \checkspace{語 \lang{C}}\wordspace
+   \checkglue{0}{C++ \lang{C}入門}
+   \checkglue{1}{C++ (\lang{C})入門}
+   \edef\savedplus{\the\sfcode`+}%
+   \setbox0=\hbox{C++ \assertnum{\sfcode`+}{\savedplus}}}
+  {\xspcode`A=0 \xspcode`.=0
+   \checkspace{A}\capitalspace
+   \checkspace{\char65\relax}\capitalspace
+   \checkspace{Word.}\sentencespace
+   \checkspace{OK.}\wordspace}
+  \checkspace{Word!}\sentencespace
+  \checkspace{Word?}\sentencespace
+  \checkspace{Word.}\sentencespace
+  \checkspace{(Word.)}\sentencespace
+  \checkspace{[Word!]}\sentencespace
+  \checkspace{Word?''}\sentencespace
+  \checkspace{Word!\relax}\sentencespace
+  \checkspace{Word?\nobreak}\sentencespace
+  \checkspace{Word!\penalty100 }\sentencespace
+  \checkspace{Word?\nolinebreak[3]}\sentencespace
+  \checkspace{\textbf{Word!}}\sentencespace
+  \checkspace{\textit{Word?}}\sentencespace
+  \checkspace{{\large Word!}}\sentencespace
+  \checkspace{OK!}\wordspace
+  \checkspace{OK?}\wordspace
+  {\frenchspacing
+   \checkspace{Word!}\wordspace
+   \checkspace{Word?}\wordspace
+   \checkspace{(Word.)}\wordspace}
+  \checkspace{Word!}\sentencespace
   \setbox0=\hbox{日}%
   \ifdim\xkanjiskip=.25\wd0\else\errmessage{Incorrect scaled default}\fi
   \checkglue{2}{日+日}
@@ -23,6 +180,7 @@
   \checkglue{2}{A\UTF{65E5}B}
   \checkglue{2}{A\CJKforced{日}B}
   {\let\letteralias=A\let\mathalias=$%
+   \checkspace{\letteralias}\capitalspace
    \checkglue{2}{日\letteralias 日}
    \checkglue{2}{日\mathalias x\mathalias 日}}
   \checkglue{0}{A\UTF{3002}B}
@@ -49,6 +207,9 @@
   \checkglue{2}{A\textbf{日}A}
   \checkglue{0}{A\textbf{。}A}
 \end{uCJK}
+\assertnum{\knbccode\font33}{\oldbefore}
+\assertnum{\knaccode\font33}{\oldafter}
+\checkspace{Word!}\sentencespace
 \assertnum{\sfcode`/}{\oldsf}
 \begin{CJK*}{UTF8}{mc}
   \checkglue{2}{A日B}

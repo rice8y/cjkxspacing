@@ -476,6 +476,7 @@
             \penalty     { \__cjkxs_penalty:nN { \__cjkxs_peek: } }
             \linebreak   { \__cjkxs_linebreak:nN { \__cjkxs_peek: } }
             \nolinebreak { \__cjkxs_linebreak:nN { \__cjkxs_peek: } }
+            \tex_char:D  { \__cjkxs_initial_char:N }
             \tex_hbox:D  { \__cjkxs_hbox:N }
             \tex_raise:D { \__cjkxs_shift:N }
             \tex_lower:D { \__cjkxs_shift:N }
@@ -553,6 +554,29 @@
       { \__cjkxs_insert: }
   }
 
+% Let TeX scan a literal character number, including its radix and
+% optional trailing space.  Keep the resulting glyph in the same word.
+% A register or expression may depend on text still waiting to be set.
+\cs_new_protected:Npn \__cjkxs_initial_char:N
+  { \tl_clear:N \l__cjkxs_run_tl \__cjkxs_char:NN \__cjkxs_initial:N }
+\cs_new_protected:Npn \__cjkxs_char:NN #1#2
+  {
+    \peek_catcode:NTF 0
+      {
+        \cs_set_eq:NN \__cjkxs_resume_char:N #1
+        \tex_afterassignment:D \__cjkxs_char_done:
+        \tex_chardef:D \l__cjkxs_slot_int =
+      }
+      { \l__cjkxs_run_tl #2 }
+  }
+\cs_new_protected:Npn \__cjkxs_char_done:
+  {
+    \exp_args:Ne \__cjkxs_resume_char:N
+      { \char_generate:nn { \l__cjkxs_slot_int } { 12 } }
+  }
+\cs_new_protected:Npn \__cjkxs_initial:N #1
+  { \__cjkxs_try:n {#1} \__cjkxs_run:N #1 }
+
 % A second dollar sign starts a display.
 \cs_new_protected:Npn \__cjkxs_math:N #1
   { \peek_meaning:NTF $ {#1} { \__cjkxs_insert: #1 } }
@@ -565,28 +589,44 @@
 \msg_new:nnn { cjkxspacing } { bad-command }
   { Specify~one~control~sequence~and~one~representative~ASCII~character. }
 
-\NewDocumentCommand \DeclareXSpacingCommand { O{A} m }
+\msg_new:nnn { cjkxspacing } { bad-arity }
+  { Expected~a~number~of~mandatory~arguments~from~0~to~9. }
+
+\NewDocumentCommand \DeclareXSpacingCommand { O{A} O{} m }
   {
     \bool_lazy_all:nTF
       {
         { \tl_if_single_token_p:n {#1} }
         { \tl_if_head_is_N_type_p:n {#1} }
-        { \tl_if_single_token_p:n {#2} }
-        { \tl_if_head_is_N_type_p:n {#2} }
-        { \token_if_cs_p:N #2 }
+        { \tl_if_single_token_p:n {#3} }
+        { \tl_if_head_is_N_type_p:n {#3} }
+        { \token_if_cs_p:N #3 }
       }
       {
-        \exp_args:NNe \__cjkxs_register:Nn #2
+        \exp_args:Nee \__cjkxs_register:nnn { \cs_to_str:N #3 }
           { \token_if_cs:NTF #1 { \cs_to_str:N #1 } { \token_to_str:N #1 } }
+          {#2}
       }
       { \msg_error:nn { cjkxspacing } { bad-command } }
   }
-\cs_new_protected:Npn \__cjkxs_register:Nn #1#2
+\cs_new_protected:Npn \__cjkxs_register:nnn #1#2#3
   {
     \bool_lazy_and:nnTF
       { \tl_if_single_token_p:n {#2} }
       { \int_compare_p:nNn { `#2 } < { 128 } }
-      { \cs_set:cpn { __cjkxs_char_ \cs_to_str:N #1 : } {#2} }
+      {
+        \regex_match:nnTF { \A [0-9]? \Z } {#3}
+          {
+            \cs_set:cpn { __cjkxs_char_ #1 : } {#2}
+            \tl_if_empty:nTF {#3}
+              { \cs_set_eq:cN { __cjkxs_collect_ #1 :N } \tex_undefined:D }
+              {
+                \cs_set_protected:cpn { __cjkxs_collect_ #1 :N }
+                  { \__cjkxs_collect:nn {#3} }
+              }
+          }
+          { \msg_error:nn { cjkxspacing } { bad-arity } }
+      }
       { \msg_error:nn { cjkxspacing } { bad-command } }
   }
 
@@ -930,13 +970,28 @@
     \tex_futurelet:D \l_peek_token \__cjkxs_run_next:
   }
 \cs_new_protected:Npn \__cjkxs_run_end:
+  { \__cjkxs_space:Nn \__cjkxs_word_end: { \__cjkxs_nonspace: } }
+\cs_new_protected:Npn \__cjkxs_space:Nn #1#2
   {
     \token_case_meaning:NnF \l_peek_token
       {
-        \c_space_token { \__cjkxs_word_end: \__cjkxs_word_space: }
+        \c_space_token { #1 \__cjkxs_word_space: }
+        \space         { #1 \__cjkxs_restart:N }
+        \cjkxs@nbsp    { #1 \__cjkxs_restart:N }
+      }
+      {#2}
+  }
+\cs_new_protected:Npn \__cjkxs_nonspace:
+  {
+    \token_case_meaning:NnF \l_peek_token
+      {
+        \tex_char:D { \__cjkxs_char:NN \__cjkxs_take:N }
+        \relax
+          {
+            \tl_if_empty:NTF \l__cjkxs_run_tl
+              { \__cjkxs_restart:N } { \__cjkxs_emit: }
+          }
         \c_group_begin_token { \l__cjkxs_run_tl \__cjkxs_open: }
-        \space { \__cjkxs_word_end: \__cjkxs_restart:N }
-        \cjkxs@nbsp { \__cjkxs_word_end: \__cjkxs_restart:N }
         \% { \__cjkxs_take:N }
         \# { \__cjkxs_take:N }
         \& { \__cjkxs_take:N }
@@ -954,8 +1009,9 @@
     \tl_put_right:NV \l__cjkxs_run_tl \l__cjkxs_reapply_tl
   }
 \cs_new_protected:Npn \__cjkxs_word_end:
+  { \__cjkxs_native_run: \__cjkxs_before_space: }
+\cs_new_protected:Npn \__cjkxs_before_space:
   {
-    \__cjkxs_native_run:
     \l__cjkxs_run_tl
     % A text symbol can hide a marked character in its expansion.
     \if_mode_horizontal:
@@ -1037,7 +1093,9 @@
 \cs_new_protected:Npn \__cjkxs_emit_tail:N #1
   {
     % A group or penalty may intervene before the space.
-    \tl_if_in:nnT { !?.,:; } {#1} { \__cjkxs_native_run: }
+    \token_if_eq_meaning:NNTF \l_peek_token \relax
+      { \__cjkxs_native_run: }
+      { \tl_if_in:nnT { !?.,:; } {#1} { \__cjkxs_native_run: } }
     \__cjkxs_tail:N #1
   }
 \cs_new_protected:Npn \__cjkxs_word_space:
@@ -1170,6 +1228,41 @@
   }
 \cs_new_protected:Npn \__cjkxs_restart:N #1
   { #1 \__cjkxs_text_start: }
+
+% With a known argument count we can look past the whole call without
+% executing it.  A token between two glyphs would break a ligature,
+% so return the call intact unless a space follows.
+\cs_new_protected:Npn \__cjkxs_collect:nn #1#2
+  {
+    \int_compare:nNnTF {#1} = { 0 }
+      {
+        \tl_put_right:Nn \l__cjkxs_run_tl {#2}
+        \peek_after:Nw \__cjkxs_collected:
+      }
+      { \exp_args:Ne \__cjkxs_collect:nnn { \int_eval:n { #1 - 1 } } {#2} }
+  }
+\cs_new_protected:Npn \__cjkxs_collect:nnn #1#2#3
+  { \__cjkxs_collect:nn {#1} { #2 {#3} } }
+\cs_new_protected:Npn \__cjkxs_collected:
+  {
+    \__cjkxs_space:Nn \__cjkxs_before_space:
+      { \token_if_cs:NTF \l_peek_token { \__cjkxs_more:N } { \l__cjkxs_run_tl } }
+  }
+\cs_new_protected:Npn \__cjkxs_more:N #1
+  {
+    \token_case_meaning:NnF #1
+      {
+        \relax      { \__cjkxs_collect:nn { 0 } }
+        \nobreak    { \__cjkxs_collect:nn { 0 } }
+        \allowbreak { \__cjkxs_collect:nn { 0 } }
+      }
+      {
+        \cs_if_exist_use:cF { __cjkxs_collect_ \cs_to_str:N #1 :N }
+          { \l__cjkxs_run_tl }
+      }
+    #1
+  }
+
 % Expand a literal abbreviation or a plain text template such as #1++
 % once, in place, so its characters participate in the same word.
 % Do not expand a command merely to find out what it prints.
@@ -1192,9 +1285,9 @@
           {
             \exp_args:NNe \regex_match:NnTF \c__cjkxs_template_regex
               { \cs_replacement_spec:N #2 }
-              { \exp_after:wN \__cjkxs_resume_run: } { \__cjkxs_emit: }
+              { \exp_after:wN \__cjkxs_resume_run: } { \__cjkxs_opaque:N #2 }
           }
-          { \__cjkxs_emit: }
+          { \__cjkxs_opaque:N #2 }
       }
   }
 \cs_new_protected:Npn \__cjkxs_resume_run:
@@ -1206,8 +1299,15 @@
       {
         \exp_args:NNe \regex_match:NnTF \c__cjkxs_literal_regex
           { \cs_replacement_spec:c { \f@encoding \token_to_str:N #1 } }
-          { \__cjkxs_take:N } { \__cjkxs_emit: }
+          { \__cjkxs_take:N } { \__cjkxs_opaque:N #1 }
       }
+      { \__cjkxs_opaque:N #1 }
+  }
+% A literal replacement reveals more than the argument count: in
+% particular, the last character can affect a following full stop.
+\cs_new_protected:Npn \__cjkxs_opaque:N #1
+  {
+    \cs_if_exist_use:cF { __cjkxs_collect_ \cs_to_str:N #1 :N }
       { \__cjkxs_emit: }
   }
 
