@@ -181,8 +181,8 @@ quote 「 takes glue only on the inside and the middle dot ・ takes none.
 \newpage
 \section{Text commands}
 
-Inline mathematics, counters, references and commands such as
-\cmd{\textbf}, \cmd{\mbox} and \cmd{\href} need no declaration.
+Inline mathematics, counters, references, literal character codes such as
+|\char43| and commands such as \cmd{\textbf} and \cmd{\href} need no declaration.
 
 Even zero glue permits a line break. Use \cmd{\nobreak} to keep a reference
 with the preceding character while retaining the glue.
@@ -193,28 +193,30 @@ with the preceding character while retaining the glue.
 
 \begin{quote}
 \DescribeMacro{\DeclareXSpacingCommand}
-\cmd{\DeclareXSpacingCommand}\oarg{character}\marg{command}
+\cmd{\DeclareXSpacingCommand}\oarg{character}\oarg{n}\marg{command}
 \end{quote}
-To test for glue before \meta{command} without expanding it, supply a
-representative ASCII character (default |A|). The last printed character
-determines the spacing after \meta{command}.
+The representative ASCII character (default |A|) determines the glue before
+\meta{command}. The last printed character determines the glue after it.
 \begin{examples}\MarkGlue
-\Example!\newcommand*{\papersize}{A4}!
-\Example!用紙は\papersize 判とする。!
-\Example!\DeclareXSpacingCommand[A]{\papersize}!
-\Example!用紙は\papersize 判とする。!
+\Example!\newcommand*\grade[1]{#1\char43\relax}!
+\Example!評価は\grade{A}とする。!
+\Example!\DeclareXSpacingCommand[A][1]{\grade}!
+\Example!評価は\grade{A}とする。!
+\Example!An \grade{A} paper.!
 \end{examples}
+Here |\relax| keeps |\char43| from consuming the space before ``paper''.
+With \meta{n} mandatory arguments (0--9), the package follows nested text
+macros to find spaces, |\space| and |\char|. Omit \meta{n} for commands that
+read ahead or take optional or delimited arguments.
 
 \section{Citation brackets}
 
-By default, |[1]| takes glue on both sides. A following Japanese full stop
-blocks the second space.
+By default, |[1]| takes glue on both sides except before a Japanese full stop.
 \begin{examples}\MarkGlue\SampleLabel
 \Example!詳細は文献\cite{key}を参照。!
 \Example!出典は文献\cite{key}。!
 \end{examples}
-A raised box hides the bracket from \pkg{cjkxspacing}. The following commands
-test the bracket without printing it.
+A raised box hides the bracket. These commands test it without printing it.
 
 \DescribeMacro{\XSpacingBefore}
 \cmd{\XSpacingBefore}\marg{text} uses the first character for the left edge.
