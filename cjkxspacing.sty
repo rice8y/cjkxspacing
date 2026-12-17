@@ -1249,37 +1249,16 @@
 \seq_new:N \l__cjkxs_parts_seq
 \seq_new:N \l__cjkxs_pending_seq
 \tl_new:N \l__cjkxs_original_tl
+\tl_new:N \l__cjkxs_prefix_tl
+\int_new:N \l__cjkxs_remaining_int
+\int_new:N \l__cjkxs_arity_int
+\bool_new:N \l__cjkxs_rescan_bool
+\bool_new:N \l__cjkxs_expand_bool
+\quark_new:N \q__cjkxs_end
 \regex_const:Nn \c__cjkxs_assignment_regex
   {
     \A ( \c{global}? \c{advance|multiply|divide}? ( \c{.+} )
          [\cL.\cO.\cS.]+ \c{relax} ) (.+) \Z
-  }
-\regex_const:Nn \c__cjkxs_text_tail_regex
-  {
-    \A (?: [\cL.\cO.] | \c{relax} )*
-       (?: \cS. | \c{char|space} )
-       (?: [\cL.\cO.\cS.] | \c{char|space|relax} )* \Z
-  }
-% Digits after \char can come from a macro.  A backtick, however,
-% takes the next token literally, even if it is a control sequence.
-\regex_const:Nn \c__cjkxs_helper_regex
-  {
-    \A ( (?: [\cL.\cO.\cS.] | \c{space|relax}
-             | \c{char} [0-9'"] )* \c{char}? )
-       ( \c{.+} ) (.*) \Z
-  }
-\regex_const:Nn \c__cjkxs_parameters_regex { \A (?: \x23 [1-9] )* \Z }
-% Both patterns isolate a prefix, a control sequence and the rest
-% of the input.  The captures preserve spaces and argument braces.
-\cs_new_protected:Npn \__cjkxs_split:NNnF #1#2#3
-  {
-    \regex_extract_once:NnNTF #1 {#3} \l__cjkxs_parts_seq
-      {
-        \exp_args:Neee #2
-          { \seq_item:Nn \l__cjkxs_parts_seq { 2 } }
-          { \seq_item:Nn \l__cjkxs_parts_seq { 3 } }
-          { \seq_item:Nn \l__cjkxs_parts_seq { 4 } }
-      }
   }
 \cs_new_protected:Npn \__cjkxs_read_call:n #1
   {
@@ -1289,7 +1268,19 @@
   }
 \cs_new_protected:Npn \__cjkxs_replacement:n #1
   {
-    \__cjkxs_split:NNnF \c__cjkxs_assignment_regex \__cjkxs_assignment:nnn {#1}
+    \tl_if_in:nnTF {#1} { \relax }
+      { \__cjkxs_check_assignment:n {#1} }
+      { \__cjkxs_probe:n {#1} }
+  }
+\cs_new_protected:Npn \__cjkxs_check_assignment:n #1
+  {
+    \regex_extract_once:NnNTF \c__cjkxs_assignment_regex {#1} \l__cjkxs_parts_seq
+      {
+        \exp_args:Neee \__cjkxs_assignment:nnn
+          { \seq_item:Nn \l__cjkxs_parts_seq { 2 } }
+          { \seq_item:Nn \l__cjkxs_parts_seq { 3 } }
+          { \seq_item:Nn \l__cjkxs_parts_seq { 4 } }
+      }
       { \__cjkxs_probe:n {#1} }
   }
 % Only a known register assignment can be split at \relax.
@@ -1312,64 +1303,147 @@
     \group_begin:
     \tl_set:Nn \l__cjkxs_original_tl {#1}
     \seq_clear:N \l__cjkxs_pending_seq
+    \cs_if_exist:NTF \tl_build_begin:N
+      { \tl_build_begin:N \l__cjkxs_prefix_tl }
+      { \tl_build_clear:N \l__cjkxs_prefix_tl } % before 2023-10-23
+    \int_set:Nn \l__cjkxs_remaining_int { 1024 }
+    \bool_set_false:N \l__cjkxs_rescan_bool
+    \bool_set_true:N \l__cjkxs_expand_bool
     \__cjkxs_probe_text:n {#1}
   }
 \cs_new_protected:Npn \__cjkxs_stop_probe:
   { \exp_args:NNV \group_end: \__cjkxs_keep_call:n \l__cjkxs_original_tl }
-% Bound both the number of substitutions and the size of the result.
-% On either limit leave the original material to TeX.
+
+% Once a token has joined the prefix, no later expansion can change it.
+% One token occupies at least one character in the string representation.
+% Count the suffix exactly only when the cheaper bound is inconclusive.
 \cs_new_protected:Npn \__cjkxs_probe_text:n #1
   {
-    \int_compare:nNnTF { \tl_count_tokens:n {#1} } > { 1024 }
+    \bool_lazy_and:nnTF
+      { \int_compare_p:nNn { \str_count:n {#1} } > { \l__cjkxs_remaining_int } }
+      { \int_compare_p:nNn { \tl_count_tokens:n {#1} } > { \l__cjkxs_remaining_int } }
       { \__cjkxs_stop_probe: }
+      { \__cjkxs_probe_next: #1 \q__cjkxs_end }
+  }
+\cs_new_protected:Npn \__cjkxs_probe_next:
+  { \tex_futurelet:D \l_peek_token \__cjkxs_probe_token: }
+\cs_new_protected:Npn \__cjkxs_probe_token:
+  {
+    \token_if_letter:NTF \l_peek_token
+      { \__cjkxs_probe_take:n }
       {
-        \regex_match:NnTF \c__cjkxs_text_tail_regex {#1}
-          { \group_end: \__cjkxs_resume_run: #1 }
+        \token_if_other:NTF \l_peek_token
+          { \__cjkxs_probe_take:n }
+          { \__cjkxs_probe_special: }
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_probe_add:n #1
+  {
+    \tl_build_put_right:Nn \l__cjkxs_prefix_tl {#1}
+    \int_decr:N \l__cjkxs_remaining_int
+    \__cjkxs_probe_next:
+  }
+\cs_new_eq:NN \__cjkxs_probe_take:n \__cjkxs_probe_add:n
+% A helper may supply the digits of a character code.  Once the
+% number starts, follow only unsigned decimal, octal or hex literals.
+% In particular, a backtick takes the next token without expansion.
+\cs_new_protected:Npn \__cjkxs_probe_code:n #1
+  {
+    \cs_set_eq:NN \__cjkxs_probe_take:n \__cjkxs_probe_add:n
+    \str_if_in:nnF { 0123456789'" } {#1}
+      { \bool_set_false:N \l__cjkxs_expand_bool }
+    \__cjkxs_probe_add:n {#1}
+  }
+\cs_new_protected:Npn \__cjkxs_probe_space:n #1
+  {
+    \bool_set_true:N \l__cjkxs_rescan_bool
+    \__cjkxs_probe_take:n {#1}
+  }
+\cs_new_protected:Npn \__cjkxs_probe_special:
+  {
+    \token_case_meaning:NnF \l_peek_token
+      {
+        \q__cjkxs_end { \__cjkxs_probe_end:N }
+        \c_space_token
           {
-            \__cjkxs_split:NNnF \c__cjkxs_helper_regex \__cjkxs_helper:nnn {#1}
-              { \__cjkxs_stop_probe: }
+            \peek_meaning_remove:NT \c_space_token
+              { \__cjkxs_probe_space:n { ~ } }
+          }
+        \c_group_begin_token { \__cjkxs_discard:w }
+      }
+      { \__cjkxs_probe_command:N }
+  }
+\cs_new_protected:Npn \__cjkxs_probe_command:N #1
+  {
+    \str_case:nnF {#1}
+      {
+        { \relax } { \__cjkxs_probe_take:n {#1} }
+        { \space } { \__cjkxs_probe_space:n {#1} }
+        { \char }
+          {
+            \bool_set_true:N \l__cjkxs_rescan_bool
+            \cs_set_eq:NN \__cjkxs_probe_take:n \__cjkxs_probe_code:n
+            \__cjkxs_probe_add:n {#1}
           }
       }
+      { \__cjkxs_helper:Nw #1 #1 }
+  }
+\cs_new_protected:Npn \__cjkxs_discard:w #1 \q__cjkxs_end
+  { \__cjkxs_stop_probe: }
+\cs_new_protected:Npn \__cjkxs_probe_end:N #1
+  {
+    \bool_if:NTF \l__cjkxs_rescan_bool
+      {
+        \tl_build_end:N \l__cjkxs_prefix_tl
+        \exp_after:wN \group_end:
+          \exp_after:wN \__cjkxs_resume_run: \l__cjkxs_prefix_tl
+      }
+      { \__cjkxs_stop_probe: }
   }
 
 % The same helper can occur twice in a word.  Only a repeated input
 % suffix means that expansion has made no progress.
 \msg_new:nnn { cjkxspacing } { recursive-command }
   { Circular~expansion~of~text~command~'#1'. }
-\cs_new_protected:Npn \__cjkxs_helper:nnn #1#2#3
+\cs_new_protected:Npn \__cjkxs_helper:Nw #1#2 \q__cjkxs_end
   {
-    \bool_lazy_and:nnTF
-      { \token_if_macro_p:N #2 }
-      { \int_compare_p:nNn { \seq_count:N \l__cjkxs_pending_seq } < { 32 } }
+    \bool_lazy_all:nTF
       {
-        \seq_if_in:NnTF \l__cjkxs_pending_seq {#2#3}
+        { \l__cjkxs_expand_bool }
+        { \token_if_cs_p:N #1 }
+        { \token_if_macro_p:N #1 }
+        { \int_compare_p:nNn { \seq_count:N \l__cjkxs_pending_seq } < { 32 } }
+      }
+      {
+        \seq_if_in:NnTF \l__cjkxs_pending_seq {#2}
           {
             \group_end:
-            \msg_error:nnx { cjkxspacing } { recursive-command } { \token_to_str:N #2 }
+            \msg_error:nnx { cjkxspacing } { recursive-command } { \token_to_str:N #1 }
             \l__cjkxs_run_tl
           }
           {
-            \seq_put_right:Nn \l__cjkxs_pending_seq {#2#3}
-            \exp_args:Ne \__cjkxs_arguments:nnNn
-              { \cs_parameter_spec:N #2 } {#1} #2 {#3}
+            \seq_put_right:Nn \l__cjkxs_pending_seq {#2}
+            \exp_args:Ne \__cjkxs_arguments:nn { \cs_parameter_spec:N #1 } {#2}
           }
       }
       { \__cjkxs_stop_probe: }
   }
-% TeX itself consumes the arguments.  First check that they are
-% undelimited and that none would have to come from outside the call.
-\cs_new_protected:Npn \__cjkxs_arguments:nnNn #1#2#3#4
+% An undelimited parameter list is a prefix of #1#2...#9.  The
+% suffix includes the command itself, so it must have more than
+% that many items.  Let TeX consume the arguments.
+\str_const:Nx \c__cjkxs_parameters_str { \cs_parameter_spec:N \use_none:nnnnnnnnn }
+\cs_new_protected:Npn \__cjkxs_arguments:nn #1#2
   {
-    \regex_match:NnTF \c__cjkxs_parameters_regex {#1}
+    \int_set:Nn \l__cjkxs_arity_int { \str_count:n {#1} / 2 }
+    \bool_lazy_and:nnTF
       {
-        \int_compare:nNnTF { \str_count:n {#1} / 2 } > { \tl_count:n {#4} }
-          { \__cjkxs_stop_probe: }
-          { \exp_args:No \__cjkxs_expanded:nn {#3#4} {#2} }
+        \str_if_eq_p:ee {#1}
+          { \str_range:Nnn \c__cjkxs_parameters_str { 1 } { 2 * \l__cjkxs_arity_int } }
       }
+      { \int_compare_p:nNn { \tl_count:n {#2} } > { \l__cjkxs_arity_int } }
+      { \exp_args:No \__cjkxs_probe_text:n {#2} }
       { \__cjkxs_stop_probe: }
   }
-\cs_new_protected:Npn \__cjkxs_expanded:nn #1#2
-  { \__cjkxs_probe_text:n {#2#1} }
 
 % Keep trailing punctuation separate until we know whether a space follows.
 \tl_new:N \l__cjkxs_marks_tl
