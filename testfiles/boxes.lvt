@@ -15,9 +15,36 @@
 \checkglue{1}{新\badge{ABC+}版}
 \checkglue{0}{新\badge{}版}
 \checkglue{0}{新\badge{ API }版}
+\checkglue{2}{記号\badge{\ensuremath{+}}を}
+\checkglue{1}{記号\badge{\ensuremath{+} }を}
+\checkglue{2}{記号\badge{A\ensuremath{+}}を}
+\checkglue{2}{記号\badge{\(+\)}を}
 \checkglue{0}{X\badge{API}Y}
 \checkglue{0}{新 \badge{API} 版}
 \checkglue{2}{新\nobreak\badge{API}\nobreak 版}
 {\xspcode`+=3 \checkglue{2}{新\badge{+ABC+}版}}
 {\noautoxspacing \checkglue{0}{新\badge{API}版}}
+% Inspect the actual list, including the zero penalty and its neighbours.
+\setbox0=\hbox{日\penalty37\penalty0\penalty-42\XSpacingBefore{A}%
+  \assertnum{\lastnodetype}{11}\unskip
+  \assertnum{\lastpenalty}{-42}\unpenalty
+  \assertnum{\lastnodetype}{13}\assertnum{\lastpenalty}{0}\unpenalty
+  \assertnum{\lastpenalty}{37}}
+% The box contents must be typeset once, even for a computed shift.
+\newcount\calls
+\protected\def\counted{\global\advance\calls by 1\relax API}
+\DeclareXSpacingCommand{\counted}
+\checkglue{2}{新\hbox{\counted}版}
+\assertnum{\calls}{2}
+\checkglue{2}{新\raisebox{\dimexpr\height-\height\relax}{\counted}版}
+\assertnum{\calls}{4}
+\checkglue{0}{新\raisebox{1pt}{\counted}版}
+\assertnum{\calls}{6}
+% Do not intercept a primitive box assignment or change its dimensions.
+\checklines{1}{\noindent\hbox{A}\nobreak 日}
+\setbox0=\hbox to 20pt{A\hfil}
+\assertnum{\wd0}{\dimexpr20pt\relax}
+\setbox0=\hbox{\raisebox{0pt}[9pt][2pt]{API}}
+\assertnum{\ht0}{\dimexpr9pt\relax}
+\assertnum{\dp0}{\dimexpr2pt\relax}
 \end{document}

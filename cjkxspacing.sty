@@ -21,6 +21,7 @@
 \RequirePackage{bxcjkjatype}
 \RequirePackage{etoolbox}
 
+\let\cjkxs@nbsp~
 \ExplSyntaxOn
 
 % CJK calls us on either side of a Japanese glyph.  On the left we
@@ -244,24 +245,30 @@
 
 % pdfTeX reports the type of the last node, but hides its character
 % code.  Carry one bit across a run of Western text in \spacefactor.
-% Keep sentence punctuation above TeX's threshold for extra space.
+% A code above 1000 would be reset to 1000 after a capital.  A zero
+% code (e.g. a closing parenthesis) would inherit the preceding bit.
 \int_const:Nn \c__cjkxs_sf_blocked_int  {  998 }
-\int_const:Nn \c__cjkxs_sf_sentence_int { 3001 }
 \int_const:Nn \c__cjkxs_sf_italic_int   {  997 }
 \int_const:Nn \c__cjkxs_sf_box_int      { 1001 }
+\int_const:Nn \c__cjkxs_sf_japanese_int { 1002 }
 \int_const:Nn \c__cjkxs_sf_normal_int   { 1000 }
 
+% Leave sentence spacing to TeX.  In particular, changing the codes
+% for ! and ? would also change the space in "Word! Next".
 \cs_new_protected:Npn \__cjkxs_set_sfcode:n #1
+  {
+    \int_case:nnF {#1}
+      { {33}{} {63}{} }
+      { \__cjkxs_set_bit:n {#1} }
+  }
+\cs_new_protected:Npn \__cjkxs_set_bit:n #1
   {
     \int_compare:nNnTF { \__cjkxs_western:n {#1} } < { 2 }
       {
-        \cs_if_exist:cF { __cjkxs_sf_ #1 : }
+        \int_compare:nNnF { \char_value_sfcode:n {#1} }
+          = { \c__cjkxs_sf_blocked_int }
           { \cs_set:cpx { __cjkxs_sf_ #1 : } { \char_value_sfcode:n {#1} } }
-        \char_set_sfcode:nn {#1}
-          {
-            \int_compare:nNnTF { \use:c { __cjkxs_sf_ #1 : } } < { 2000 }
-              { \c__cjkxs_sf_blocked_int } { \c__cjkxs_sf_sentence_int }
-          }
+        \char_set_sfcode:nn {#1} { \c__cjkxs_sf_blocked_int }
       }
       {
         \cs_if_exist:cT { __cjkxs_sf_ #1 : }
@@ -272,9 +279,23 @@
       }
   }
 
+% Both spacing switches rewrite the same six codes.
+\cs_new_protected:Npn \__cjkxs_sentence_codes:
+  {
+    \bool_if:NT \l__cjkxs_active_bool
+      {
+        \tl_map_inline:nn { .?!:;, }
+          { \exp_args:Ne \__cjkxs_set_sfcode:n { \int_eval:n { `##1 } } }
+      }
+  }
+\AddToHook { cmd/frenchspacing/after }    { \__cjkxs_sentence_codes: }
+\AddToHook { cmd/nonfrenchspacing/after } { \__cjkxs_sentence_codes: }
+
 % Node numbers are those of e-TeX's \lastnodetype.
-\int_const:Nn \c__cjkxs_math_int { 10 }
-\int_const:Nn \c__cjkxs_kern_int { 12 }
+\int_const:Nn \c__cjkxs_whatsit_int {  9 }
+\int_const:Nn \c__cjkxs_math_int    { 10 }
+\int_const:Nn \c__cjkxs_kern_int    { 12 }
+\int_const:Nn \c__cjkxs_penalty_int { 13 }
 \cs_new:Npn \__cjkxs_if_glyph:TF #1#2
   {
     \int_case:nnF { \tex_lastnodetype:D }
@@ -283,15 +304,11 @@
 \cs_new:Npn \__cjkxs_if_box:TF #1#2
   {
     \int_case:nnF { \tex_lastnodetype:D }
-      { { 1 } {#1} { 9 } {#1} } {#2} % horizontal box or PDF whatsit
+      { { 1 } {#1} { \c__cjkxs_whatsit_int } {#1} } {#2}
   }
 \cs_new:Npn \__cjkxs_if_allowed:T #1
   {
-    \int_case:nnF { \tex_spacefactor:D }
-      {
-        { \c__cjkxs_sf_blocked_int  } { }
-        { \c__cjkxs_sf_sentence_int } { }
-      }
+    \int_compare:nNnF { \tex_spacefactor:D } = { \c__cjkxs_sf_blocked_int }
       {#1}
   }
 
@@ -314,20 +331,24 @@
       }
   }
 
-% A penalty hides the node we want to test.  Replace it *before*
-% inserting glue, or a line could break at the new glue.
-\int_const:Nn \c__cjkxs_nobreak_int { 10000 }
-\cs_new_protected:Npn \__cjkxs_past_nobreak:NT #1#2
+% Test the node behind a run of penalties.  Restore the penalties in
+% order before inserting glue, so the glue adds no new breakpoint.
+% \lastpenalty alone cannot distinguish \penalty0 from a non-penalty.
+\cs_new_protected:Npn \__cjkxs_past_penalties:NT #1#2
   {
-    \int_compare:nNnTF { \tex_lastpenalty:D } = { \c__cjkxs_nobreak_int }
+    \int_compare:nNnTF { \tex_lastnodetype:D } = { \c__cjkxs_penalty_int }
       {
-        \tex_unpenalty:D
         \cs_set_eq:NN \__cjkxs_result:n \use_none:n
-        #1 { \cs_set_eq:NN \__cjkxs_result:n \use:n }
-        \tex_penalty:D \c__cjkxs_nobreak_int
+        \exp_args:Ne \__cjkxs_pop:nN { \int_value:w \tex_lastpenalty:D } #1
         \__cjkxs_result:n {#2}
       }
       { #1 {#2} }
+  }
+\cs_new_protected:Npn \__cjkxs_pop:nN #1#2
+  {
+    \tex_unpenalty:D
+    \__cjkxs_past_penalties:NT #2 { \cs_set_eq:NN \__cjkxs_result:n \use:n }
+    \tex_penalty:D #1 \scan_stop:
   }
 
 % Most characters have no entry.  In that case both edges are free.
@@ -342,21 +363,31 @@
     \fi:
     \if_mode_horizontal:
       \if_int_compare:w \l__cjkxs_edges_int > \c_one_int
-        \__cjkxs_check_left:
+        \__cjkxs_past_penalties:NT \__cjkxs_if_left:T { \__cjkxs_insert: }
       \fi:
     \fi:
   }
 
 % The common case is the kern left by another Japanese character.
-\cs_new_protected:Npn \__cjkxs_check_left:
+\cs_new_protected:Npn \__cjkxs_if_left:T #1
   {
     \if_int_compare:w \tex_lastnodetype:D = \c__cjkxs_kern_int
       \if_int_compare:w \tex_spacefactor:D = \c__cjkxs_sf_italic_int
-        \__cjkxs_insert:
+        \exp_args:Ne \__cjkxs_if_italic:nT { \tex_the:D \tex_lastkern:D } {#1}
       \fi:
     \else:
-      \__cjkxs_past_nobreak:NT \__cjkxs_if_western:T { \__cjkxs_insert: }
+      \__cjkxs_if_western:T {#1}
     \fi:
+  }
+
+% A later explicit kern must still block spacing.  Only the correction
+% itself is adjacent to the glyph that supplied it.
+\cs_new_protected:Npn \__cjkxs_if_italic:nT #1#2
+  {
+    \tex_unkern:D
+    \__cjkxs_if_glyph:TF
+      { \tex_kern:D #1 \scan_stop: #2 }
+      { \tex_kern:D #1 \scan_stop: }
   }
 
 % The right neighbour
@@ -375,14 +406,36 @@
           }
           {
             \tex_spacefactor:D = \c__cjkxs_sf_blocked_int
-            \__cjkxs_spaces:
+            \peek_meaning:NTF \c_space_token
+              { \__cjkxs_spaces: } { \__cjkxs_text_start: }
           }
       }
       { \__cjkxs_spaces: }
   }
 
-% CJKspace skips a closing conditional before looking for a space.
+% Leave spaces between two CJK characters to CJKspace.  In front
+% of an ordinary word, resume scanning after the space it processes.
 \cs_new_protected:Npn \__cjkxs_spaces:
+  {
+    \peek_meaning_remove:NTF \c_space_token
+      { \peek_after:Nw \__cjkxs_after_space: } { \__cjkxs_cjk_space: }
+  }
+\cs_new_protected:Npn \__cjkxs_after_space:
+  {
+    \__cjkxs_if_cjk:TF
+      { \__cjkxs_return_space: }
+      { \__cjkxs_return_space: \__cjkxs_text_start: }
+  }
+% CJKspace uses the same signature to identify an active byte.
+\cs_new:Npn \__cjkxs_if_cjk:TF
+  {
+    \exp_args:Nee \str_if_in:nnTF
+      { \token_to_meaning:N \l_peek_token } { \token_to_str:N \CJK@@@ }
+  }
+\cs_new_protected:Npn \__cjkxs_return_space:
+  { \exp_after:wN \__cjkxs_cjk_space: \space }
+% CJKspace skips a closing conditional before looking for a space.
+\cs_new_protected:Npn \__cjkxs_cjk_space:
   { \if_true: \CJK@ignorespaces \fi: }
 \cs_new_protected:Npn \__cjkxs_peek:
   { \peek_after:Nw \__cjkxs_dispatch: }
@@ -406,21 +459,31 @@
   }
 
 % A peek gives the meaning of a token.  Take the actual token to get
-% its name.  An active UTF-8 byte passes straight through.
+% its name.  CJK still receives the original UTF-8 bytes.
 \cs_new_protected:Npn \__cjkxs_command:N #1
   {
-    \token_if_cs:NT #1
+    \token_if_cs:NTF #1
       {
         \token_case_meaning:NnF #1
           {
-            \relax      { \__cjkxs_pass: }
-            \nobreak    { \__cjkxs_pass: }
-            \begingroup { \__cjkxs_pass: }
-            \endgroup   { \__cjkxs_leave_group: }
-            \(          { \__cjkxs_insert: }
+            \relax       { \__cjkxs_pass: }
+            \space       { \__cjkxs_restart:N }
+            \begingroup  { \__cjkxs_pass: }
+            \endgroup    { \__cjkxs_leave_group: }
+            \nobreak     { \__cjkxs_pass: }
+            \allowbreak  { \__cjkxs_pass: }
+            \break       { \__cjkxs_pass: }
+            \penalty     { \__cjkxs_penalty:nN { \__cjkxs_peek: } }
+            \linebreak   { \__cjkxs_linebreak:nN { \__cjkxs_peek: } }
+            \nolinebreak { \__cjkxs_linebreak:nN { \__cjkxs_peek: } }
+            \tex_hbox:D  { \__cjkxs_hbox:N }
+            \tex_raise:D { \__cjkxs_shift:N }
+            \tex_lower:D { \__cjkxs_shift:N }
+            \(           { \__cjkxs_insert: }
           }
           { \exp_args:Ne \__cjkxs_select:nN { \cs_to_str:N #1 } #1 }
       }
+      { \tl_clear:N \l__cjkxs_run_tl \__cjkxs_active:N #1 }
     #1
   }
 
@@ -434,6 +497,20 @@
 \cs_new_protected:Npn \__cjkxs_resume:
   { \l__cjkxs_saved_token \__cjkxs_peek: }
 
+% Let TeX scan the integer and LaTeX interpret the optional strength.
+% Resume only after the complete penalty has reached the list.
+\int_new:N \l__cjkxs_penalty_int
+\cs_new_protected:Npn \__cjkxs_penalty:nN #1#2
+  {
+    \cs_set_protected:Npn \__cjkxs_emit_penalty:
+      { \tex_penalty:D \l__cjkxs_penalty_int #1 }
+    \tex_afterassignment:D \__cjkxs_emit_penalty: \l__cjkxs_penalty_int
+  }
+\cs_new_protected:Npn \__cjkxs_linebreak:nN #1#2
+  { \@ifnextchar [ { \__cjkxs_linebreak:nNw {#1} #2 } { #2 #1 } }
+\cs_new_protected:Npn \__cjkxs_linebreak:nNw #1#2 [#3]
+  { #2 [#3] #1 }
+
 % TikZ resumes its path parser as soon as a node closes.  Stop at
 % that level, allowing for two more groups per line in aligned nodes.
 \int_new:N \l__cjkxs_node_level_int
@@ -446,12 +523,13 @@
       }
   }
 \cs_new_protected:Npn \__cjkxs_leave:
+  { \__cjkxs_if_simple_group:T { \group_insert_after:N \__cjkxs_peek: } }
+\cs_new:Npn \__cjkxs_if_simple_group:T #1
   {
     \int_compare:nNnT { \tex_currentgrouptype:D } = { 1 } % simple group
       {
         \int_compare:nNnT { \tex_currentgrouplevel:D }
-          > { \l__cjkxs_node_level_int }
-          { \group_insert_after:N \__cjkxs_peek: }
+          > { \l__cjkxs_node_level_int } {#1}
       }
   }
 \cs_new_protected:Npn \__cjkxs_leave_group:
@@ -468,7 +546,7 @@
       \token_to_meaning:N \l_peek_token \s_stop
   }
 \cs_new_protected:Npn \__cjkxs_letter:w #1 ~ #2 ~ #3#4 \s_stop
-  { \__cjkxs_try:n {#3} }
+  { \__cjkxs_try:n {#3} \__cjkxs_run:N }
 \cs_new_protected:Npn \__cjkxs_try:n #1
   {
     \int_if_odd:nT { \__cjkxs_western:n { `#1 } }
@@ -534,7 +612,11 @@
       {
         \__cjkxs_if_counter:nTF {#1}
           { \token_if_expandable:NT #2 { \__cjkxs_expand:N } }
-          { \__cjkxs_lookup:nN {#1} \__cjkxs_try:n }
+          {
+            \__cjkxs_lookup:nN {#1} \__cjkxs_try:n
+            \tl_clear:N \l__cjkxs_run_tl
+            \__cjkxs_text_command:N #2
+          }
       }
   }
 \prg_new_conditional:Npnn \__cjkxs_if_counter:n #1 { TF }
@@ -576,8 +658,11 @@
       {
         \str_case:nnF {#1}
           {
-            { url }       { \__cjkxs_math_edge:N #2 }
-            { nolinkurl } { \__cjkxs_math_edge:N #2 }
+            { ( }          { \__cjkxs_math_edge:N #2 }
+            { ) }          { \__cjkxs_math_edge:N #2 }
+            { ensuremath } { \__cjkxs_math_edge:N #2 }
+            { url }        { \__cjkxs_math_edge:N #2 }
+            { nolinkurl }  { \__cjkxs_math_edge:N #2 }
           }
           { \__cjkxs_if_counter:nTF {#1} { #2 { 0 } } { } }
       }
@@ -588,22 +673,50 @@
       { \__cjkxs_insert: } { \cjkxs@mark }
   }
 
-% Apply #1 to the first (#2 = 1) or last (#2 = -1) character of #3.
-% Check for a space first, since \tl_item:nn would skip it.
-\cs_new_protected:Npn \__cjkxs_edge:Nnn #1#2#3
+% In a stored label do not evaluate a number or execute a command.
+% Remove literal penalties from the copy used for inspection only.
+\regex_const:Nn \c__cjkxs_penalties_regex
+  {
+      \c{penalty} [-+]? \d+ \s?
+    | \c{(no)?linebreak} ( \[ [0-4] \] )?
+    | \c{nobreak|allowbreak|break|relax}
+  }
+\tl_new:N \l__cjkxs_label_tl
+\cs_new_protected:Npn \__cjkxs_inspect:Nn #1#2
+  {
+    \tl_if_single_token:nTF {#2}
+      { #1 {#2} }
+      {
+        \tl_set:Nn \l__cjkxs_label_tl {#2}
+        \regex_replace_all:NnN \c__cjkxs_penalties_regex { } \l__cjkxs_label_tl
+        \exp_args:NV #1 \l__cjkxs_label_tl
+      }
+  }
+
+% The last item of a wrapper is its argument.  In \ensuremath the
+% argument belongs to the formula, even when it ends in punctuation.
+\cs_new_protected:Npn \__cjkxs_first:n #1
+  { \__cjkxs_head:NNn \__cjkxs_try:n \__cjkxs_first:n {#1} }
+\cs_new_protected:Npn \__cjkxs_last:n #1
+  { \exp_args:Ne \__cjkxs_reverse:n { \tl_reverse:n {#1} } }
+\cs_new_protected:Npn \__cjkxs_reverse:n #1
+  {
+    \tl_if_head_is_space:nF {#1}
+      {
+        \exp_args:Ne \tl_if_head_eq_meaning:nNTF { \tl_tail:n {#1} } \ensuremath
+          { \cjkxs@mark }
+          { \__cjkxs_head:NNn \__cjkxs_mark:n \__cjkxs_last:n {#1} }
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_head:NNn #1#2#3
   {
     \tl_if_blank:nF {#3}
       {
-        \int_compare:nNnTF {#2} = { 1 }
-          { \tl_if_head_is_space:nF {#3} }
-          { \exp_args:Ne \tl_if_head_is_space:nF { \tl_reverse:n {#3} } }
-          {
-            \exp_args:Ne \__cjkxs_item:nNnn
-              { \tl_item:nn {#3} {#2} } #1 {#2} {#3}
-          }
+        \tl_if_head_is_space:nF {#3}
+          { \exp_args:Ne \__cjkxs_item:nNNn { \tl_head:n {#3} } #1 #2 {#3} }
       }
   }
-\cs_new_protected:Npn \__cjkxs_item:nNnn #1#2#3#4
+\cs_new_protected:Npn \__cjkxs_item:nNNn #1#2#3#4
   {
     \tl_if_single_token:nTF {#1}
       {
@@ -612,19 +725,60 @@
             A { #2 {#1} }
             . { #2 {#1} }
             $ { \__cjkxs_math_edge:N #2 }
-            \scan_stop: { \__cjkxs_label_command:NNnn #1 #2 {#3} {#4} }
+            \scan_stop:
+              { \exp_args:Ne \__cjkxs_label:nNn { \cs_to_str:N #1 } #2 {#4} }
           }
       }
-      { \__cjkxs_edge:Nnn #2 {#3} {#1} }
+      { #3 {#1} }
   }
 
-\cs_new_protected:Npn \__cjkxs_label_command:NNnn #1#2#3#4
+% The last item already exposes a wrapper's argument.  At the other
+% end, a reader can skip the command and any non-printing arguments.
+\cs_new_protected:Npn \__cjkxs_label:nNn #1#2#3
   {
-    \clist_if_in:nnTF
-      { \textbf, \textit, \texttt, \textrm, \textsf,
-        \textnormal, \emph, \mbox } {#1}
-      { \exp_args:NNne \__cjkxs_edge:Nnn #2 {#3} { \tl_item:nn {#4} { 2 } } }
-      { \exp_args:Ne \__cjkxs_lookup:nN { \cs_to_str:N #1 } #2 }
+    \bool_lazy_and:nnTF
+      { \cs_if_eq_p:NN #2 \__cjkxs_try:n }
+      { \cs_if_exist_p:c { __cjkxs_label_ #1 :n } }
+      { \use:c { __cjkxs_label_ #1 :n } {#3} }
+      { \__cjkxs_lookup:nN {#1} #2 }
+  }
+\cs_new_protected:Npn \__cjkxs_label_text:n #1
+  { \exp_args:Ne \__cjkxs_first:n { \tl_tail:n {#1} } }
+
+% Execute declarations in running text.  Skip them in a label.
+\clist_map_inline:nn
+  {
+    empty, normalfont, rmfamily, sffamily, ttfamily, mdseries, bfseries,
+    upshape, itshape, slshape, scshape, ulcshape, swshape, sscshape, em,
+    tiny, scriptsize, footnotesize, small, normalsize, large, Large,
+    LARGE, huge, Huge
+  }
+  {
+    \cs_new_eq:cN { __cjkxs_read_ #1 :N } \__cjkxs_pass:
+    \cs_new_eq:cN { __cjkxs_label_ #1 :n } \__cjkxs_label_text:n
+  }
+\clist_const:Nn \c__cjkxs_wrappers_clist
+  {
+    textnormal, textrm, textsf, texttt, textmd, textbf, textup, textit,
+    textsl, textsc, textulc, textsw, textssc, emph, mbox, hbox
+  }
+\clist_map_inline:Nn \c__cjkxs_wrappers_clist
+  { \cs_new_eq:cN { __cjkxs_label_ #1 :n } \__cjkxs_label_text:n }
+
+% Skip the colour model, if any, and the first braced argument.
+\cs_new_protected:Npn \__cjkxs_label_color:n #1
+  { \__cjkxs_color_text:Nn \tl_tail:n {#1} }
+\cs_new_protected:Npn \__cjkxs_label_textcolor:n #1
+  { \__cjkxs_color_text:Nn \__cjkxs_second:n {#1} }
+\cs_new:Npn \__cjkxs_second:n #1 { \tl_item:nn {#1} { 2 } }
+\cs_new_protected:Npn \__cjkxs_color_text:Nn #1#2
+  {
+    \tl_if_empty:nF {#2}
+      {
+        \tl_if_head_is_group:nTF {#2}
+          { \exp_args:Ne \__cjkxs_first:n { \tl_trim_spaces:e { #1 {#2} } } }
+          { \exp_args:NNe \__cjkxs_color_text:Nn #1 { \tl_tail:n {#2} } }
+      }
   }
 
 \cs_new:Npn \__cjkxs_if_text:T #1
@@ -632,29 +786,47 @@
 
 % CJK leaves a kern of 1sp or 2sp after a Japanese glyph.  For \cite,
 % the continuation itself peeks, so finish the test before running it.
-\cs_new:Npn \__cjkxs_if_cjk_kern:T #1
+\cs_new:Npn \__cjkxs_if_japanese:T #1
   {
-    \bool_lazy_or:nnT
-      { \dim_compare_p:nNn { \tex_lastkern:D } = { 1sp } }
-      { \dim_compare_p:nNn { \tex_lastkern:D } = { 2sp } }
-      {#1}
+    \int_case:nn { \tex_lastnodetype:D }
+      {
+        { \c__cjkxs_kern_int }
+          {
+            \int_compare:nNnT { \tex_spacefactor:D } = { \c__cjkxs_sf_normal_int }
+              {
+                \bool_lazy_or:nnT
+                  { \dim_compare_p:nNn { \tex_lastkern:D } = { 1sp } }
+                  { \dim_compare_p:nNn { \tex_lastkern:D } = { 2sp } }
+                  {#1}
+              }
+          }
+        { 1 }                      { \__cjkxs_if_marked_japanese:T {#1} }
+        { \c__cjkxs_whatsit_int } { \__cjkxs_if_marked_japanese:T {#1} }
+      }
+  }
+\cs_new:Npn \__cjkxs_if_marked_japanese:T #1
+  {
+    \int_compare:nNnT { \tex_spacefactor:D }
+      = { \c__cjkxs_sf_japanese_int } {#1}
   }
 \cs_new_protected:Npn \__cjkxs_after_japanese:n #1
   {
     \__cjkxs_if_text:T
       {
-        \int_compare:nNnT { \tex_spacefactor:D } = { \c__cjkxs_sf_normal_int }
-          { \__cjkxs_past_nobreak:NT \__cjkxs_if_cjk_kern:T {#1} }
+        \__cjkxs_past_penalties:NT \__cjkxs_if_japanese:T {#1}
       }
   }
 
+\AddToHook { env/math/before }
+  { \__cjkxs_after_japanese:n { \__cjkxs_insert: } }
+
 \cs_new_protected:Npn \XSpacingBefore #1
-  {
-    \__cjkxs_after_japanese:n
-      { \__cjkxs_edge:Nnn \__cjkxs_try:n { 1 } {#1} }
-  }
+  { \__cjkxs_after_japanese:n { \__cjkxs_inspect:Nn \__cjkxs_first:n {#1} } }
 \cs_new_protected:Npn \XSpacingAfter #1
-  { \__cjkxs_if_text:T { \__cjkxs_edge:Nnn \__cjkxs_mark:n { -1 } {#1} } }
+  {
+    \__cjkxs_if_text:T
+      { \__cjkxs_if_box:TF { \__cjkxs_inspect:Nn \__cjkxs_last:n {#1} } { } }
+  }
 
 \cs_new_protected:Npn \__cjkxs_mark:n #1
   {
@@ -670,6 +842,411 @@
       }
   }
 
+% Leave the primitive intact: \setbox, \raise and \leaders all expect
+% a box specification.  Only read a free-standing, braced text box.
+\cs_new_protected:Npn \__cjkxs_hbox:N #1
+  {
+    \peek_meaning:NTF t { \__cjkxs_to:w }
+      {
+        \peek_meaning:NTF s { \__cjkxs_spread:w }
+          { \__cjkxs_box_body:n { } }
+      }
+  }
+\dim_new:N \l__cjkxs_box_dim
+\cs_new_protected:Npn \__cjkxs_shift:N #1
+  {
+    \cs_set_eq:NN \__cjkxs_shift: #1
+    \tex_afterassignment:D \__cjkxs_shifted: \l__cjkxs_box_dim
+  }
+\cs_new_protected:Npn \__cjkxs_shifted:
+  {
+    \dim_compare:nNnTF { \l__cjkxs_box_dim } = { 0pt }
+      {
+        \peek_meaning:NTF \tex_hbox:D
+          { \__cjkxs_hbox:N } { \__cjkxs_shift: \l__cjkxs_box_dim }
+      }
+      { \__cjkxs_shift: \l__cjkxs_box_dim }
+  }
+\cs_new_protected:Npn \__cjkxs_to:w to
+  { \tex_afterassignment:D \__cjkxs_to: \l__cjkxs_box_dim }
+\cs_new_protected:Npn \__cjkxs_to:
+  { \__cjkxs_box_body:n { to \l__cjkxs_box_dim } }
+\cs_new_protected:Npn \__cjkxs_spread:w spread
+  { \tex_afterassignment:D \__cjkxs_spread: \l__cjkxs_box_dim }
+\cs_new_protected:Npn \__cjkxs_spread:
+  { \__cjkxs_box_body:n { spread \l__cjkxs_box_dim } }
+\cs_new_protected:Npn \__cjkxs_box_body:n #1
+  {
+    \peek_meaning:NTF \c_group_begin_token
+      {
+        \peek_regex:nTF { \A \cB. }
+          { \__cjkxs_hbox:nn {#1} } { \__cjkxs_implicit_box:n {#1} }
+      }
+      { \tex_hbox:D #1 }
+  }
+% An implicit group may end in another macro.  Only collect it if
+% both delimiters and the intervening characters are in sight.
+\cs_new_protected:Npn \__cjkxs_implicit_box:n #1
+  {
+    \peek_regex_replace_once:nnTF
+      { \A \c{bgroup} ( [\cL.\cO.\cS.]* ) \c{egroup} }
+      { \cB\{ \1 \cE\} }
+      { \__cjkxs_hbox:nn {#1} } { \tex_hbox:D #1 }
+  }
+\cs_new_protected:Npn \__cjkxs_hbox:nn #1#2
+  { \cjkxs@boxbefore {#2} \tex_hbox:D #1 { #2 \cjkxs@boxend } }
+
+% Western text
+% ------------
+
+% Return a word in one piece, so that TeX can form ligatures and
+% apply font kerns.  Resume at the next word after an ordinary space.
+\tl_new:N \l__cjkxs_run_tl
+\cs_new_protected:Npn \__cjkxs_text_start:
+  {
+    \tl_clear:N \l__cjkxs_run_tl
+    \peek_after:Nw \__cjkxs_run_next:
+  }
+\cs_new_protected:Npn \__cjkxs_run:N #1
+  {
+    \tl_set:Nn \l__cjkxs_run_tl {#1}
+    \tex_futurelet:D \l_peek_token \__cjkxs_run_next:
+  }
+\cs_new_protected:Npn \__cjkxs_run_next:
+  {
+    \if_catcode:w \exp_not:N \l_peek_token A
+      \exp_after:wN \__cjkxs_take:N
+    \else:
+      \if_catcode:w \exp_not:N \l_peek_token .
+        \exp_after:wN \exp_after:wN \exp_after:wN \__cjkxs_take:N
+      \else:
+        \exp_after:wN \exp_after:wN \exp_after:wN \__cjkxs_run_end:
+      \fi:
+    \fi:
+  }
+\cs_new_protected:Npn \__cjkxs_take:N #1
+  {
+    \tl_put_right:Nn \l__cjkxs_run_tl {#1}
+    \tex_futurelet:D \l_peek_token \__cjkxs_run_next:
+  }
+\cs_new_protected:Npn \__cjkxs_run_end:
+  {
+    \token_case_meaning:NnF \l_peek_token
+      {
+        \c_space_token { \__cjkxs_word_end: \__cjkxs_word_space: }
+        \c_group_begin_token { \l__cjkxs_run_tl \__cjkxs_open: }
+        \space { \__cjkxs_word_end: \__cjkxs_restart:N }
+        \cjkxs@nbsp { \__cjkxs_word_end: \__cjkxs_restart:N }
+        \% { \__cjkxs_take:N }
+        \# { \__cjkxs_take:N }
+        \& { \__cjkxs_take:N }
+      }
+      { \token_if_cs:NTF \l_peek_token { \__cjkxs_run_command:N } { \__cjkxs_emit: } }
+  }
+% In (C++) the parenthesis inherits the factor of +.  Before a period,
+% a factor below 1000 would suppress the extra space after the sentence.
+% Restore only codes used by the word, without grouping its contents.
+\tl_new:N \l__cjkxs_reapply_tl
+\cs_new_protected:Npn \__cjkxs_native_run:
+  {
+    \tl_clear:N \l__cjkxs_reapply_tl
+    \tl_map_function:NN \l__cjkxs_run_tl \__cjkxs_native:N
+    \tl_put_right:NV \l__cjkxs_run_tl \l__cjkxs_reapply_tl
+  }
+\cs_new_protected:Npn \__cjkxs_word_end:
+  {
+    \__cjkxs_native_run:
+    \l__cjkxs_run_tl
+    % A text symbol can hide a marked character in its expansion.
+    \if_mode_horizontal:
+      \if_int_compare:w \tex_spacefactor:D = \c__cjkxs_sf_blocked_int
+        \tex_spacefactor:D = \c__cjkxs_sf_normal_int
+      \fi:
+    \fi:
+  }
+\cs_new_protected:Npn \__cjkxs_native:N #1
+  {
+    % OT1 builds inverted punctuation from ! or ? and a grave accent.
+    % Both inputenc and the corresponding text commands hide that accent.
+    \token_if_macro:NTF #1
+      {
+        \str_if_eq:eeT { \f@encoding } { OT1 }
+          { \__cjkxs_native_code:n { 96 } }
+      }
+      {
+        \token_if_chardef:NTF #1
+          { \__cjkxs_native_code:n {#1} }
+          {
+            % A control sequence let to a letter cannot follow a backtick.
+            \int_compare:nNnT { \str_count:n {#1} } = { 1 }
+              { \__cjkxs_native_code:n { `#1 } }
+          }
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_native_code:n #1
+  {
+    \if_int_compare:w \tex_sfcode:D #1 = \c__cjkxs_sf_blocked_int
+      \cs_if_exist:cT { __cjkxs_sf_ \int_value:w #1 : }
+        {
+          \char_set_sfcode:nn {#1} { \use:c { __cjkxs_sf_ \int_value:w #1 : } }
+          \tl_put_right:Nn \l__cjkxs_reapply_tl
+            { \tex_sfcode:D #1 = \c__cjkxs_sf_blocked_int }
+        }
+    \fi:
+  }
+\cs_new_protected:Npn \__cjkxs_run_command:N #1
+  {
+    \token_if_cs:NTF #1
+      {
+        \token_if_eq_meaning:NNTF #1 \@empty
+          { \__cjkxs_skip_empty:N }
+          {
+            \cs_if_eq:cNTF { __cjkxs_read_ \cs_to_str:N #1 :N } \__cjkxs_pass:
+              { \l__cjkxs_run_tl \__cjkxs_restart:N }
+              { \__cjkxs_text_command:N #1 }
+          }
+      }
+      { \__cjkxs_active:N #1 }
+    #1
+  }
+% Pass two-byte UTF-8 sequences on intact, including inverted punctuation.
+% A leading byte in the range E0--F4 ends the word before CJK takes over.
+\cs_new_protected:Npn \__cjkxs_active:N #1
+  {
+    \token_if_active:NTF #1
+      {
+        \int_compare:nTF { "80 <= `#1 < "E0 }
+          { \__cjkxs_take:N } { \__cjkxs_emit: }
+      }
+      { \__cjkxs_emit: }
+  }
+\cs_new_protected:Npn \__cjkxs_skip_empty:N #1
+  { \peek_after:Nw \__cjkxs_run_next: }
+\cs_new_protected:Npn \__cjkxs_run_tail:N #1
+  {
+    \tl_if_empty:NF \l__cjkxs_run_tl
+      { \exp_args:Ne #1 { \tl_item:Nn \l__cjkxs_run_tl { -1 } } }
+  }
+\cs_new_protected:Npn \__cjkxs_emit:
+  {
+    \__cjkxs_run_tail:N \__cjkxs_emit_tail:N
+    \token_if_eq_meaning:NNT \l_peek_token \tex_hbox:D
+      { \tl_put_right:Nn \l__cjkxs_run_tl { \__cjkxs_hbox:N } }
+    \l__cjkxs_run_tl
+  }
+\cs_new_protected:Npn \__cjkxs_emit_tail:N #1
+  {
+    % A group or penalty may intervene before the space.
+    \tl_if_in:nnT { !?.,:; } {#1} { \__cjkxs_native_run: }
+    \__cjkxs_tail:N #1
+  }
+\cs_new_protected:Npn \__cjkxs_word_space:
+  { \peek_meaning_remove:NT \c_space_token { ~ \__cjkxs_text_start: } }
+
+% TeX gives both OK! and OK. a space factor of 1000, and ) and ]
+% inherit the preceding factor.  Use the actual last character at a
+% Japanese boundary, leaving TeX's own value intact before a space.
+\cs_new_protected:Npn \__cjkxs_tail:N #1
+  {
+    \token_if_active:NF #1 { \__cjkxs_tail:n {#1} }
+  }
+\cs_new_protected:Npn \__cjkxs_tail:n #1
+  {
+    \int_compare:nNnT { \str_count:n {#1} } = { 1 }
+      {
+        \int_compare:nNnTF { \getxspcode {#1} } < { 2 }
+          { \__cjkxs_boundary:N \c__cjkxs_sf_blocked_int }
+          {
+            \tl_if_in:nnTF { !?.,:;)]' } {#1}
+              { \__cjkxs_boundary:N \c__cjkxs_sf_normal_int }
+              {
+                \cs_if_exist:NT \__cjkxs_resume_color:
+                  {
+                    \token_if_eq_meaning:NNT \l_peek_token \c_group_end_token
+                      { \__cjkxs_boundary:N \c__cjkxs_sf_normal_int }
+                  }
+                \token_if_eq_meaning:NNT \l_peek_token \scan_stop:
+                  { \tl_put_right:Nn \l__cjkxs_run_tl { \__cjkxs_restart:N } }
+              }
+          }
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_boundary:N #1
+  {
+    \token_case_meaning:NnF \l_peek_token
+      {
+        \c_group_end_token { \__cjkxs_if_simple_group:T { \__cjkxs_defer:N #1 } }
+        \check@icr
+          { \cs_if_eq:NNF \check@icr \@empty { \__cjkxs_defer:N #1 } }
+        \cjkxs@boxend { \__cjkxs_factor:N #1 }
+        \cjkxs@raisetail { \__cjkxs_factor:N #1 }
+        % Scanning a penalty can expand the next CJK character up to
+        % the first assignment in \cjkxs@before.
+        \l__cjkxs_edges_int { \__cjkxs_factor:N #1 }
+        \raisebox   { \__cjkxs_factor:N #1 }
+        \UTF        { \__cjkxs_factor:N #1 }
+        \Unicode    { \__cjkxs_factor:N #1 }
+        \relax       { \__cjkxs_follow:NN #1 \use_ii_i:nn }
+        \nobreak     { \__cjkxs_follow:NN #1 \use_ii_i:nn }
+        \allowbreak  { \__cjkxs_follow:NN #1 \use_ii_i:nn }
+        \break       { \__cjkxs_follow:NN #1 \use_ii_i:nn }
+        \penalty     { \__cjkxs_follow:NN #1 \__cjkxs_penalty:nN }
+        \linebreak   { \__cjkxs_follow:NN #1 \__cjkxs_linebreak:nN }
+        \nolinebreak { \__cjkxs_follow:NN #1 \__cjkxs_linebreak:nN }
+      }
+      {
+        \__cjkxs_if_cjk:TF
+          { \__cjkxs_factor:N #1 }
+          {
+            \clist_map_inline:Nn \c__cjkxs_wrappers_clist
+              {
+                \cs_if_eq:NcT \l_peek_token {##1}
+                  { \__cjkxs_factor:N #1 \clist_map_break: }
+              }
+            \cs_if_exist:NT \textcolor
+              { \cs_if_eq:NNT \l_peek_token \textcolor { \__cjkxs_factor:N #1 } }
+          }
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_factor:N #1
+  {
+    \tl_if_empty:NTF \l__cjkxs_run_tl
+      {
+        \tex_spacefactor:D = #1
+        \__cjkxs_kern:
+        \__cjkxs_if_allowed:T
+          {
+            \__cjkxs_past_penalties:NT \__cjkxs_if_whatsit:T
+              { \tex_spacefactor:D = \c__cjkxs_sf_box_int }
+          }
+      }
+      { \tl_put_right:Nn \l__cjkxs_run_tl { \tex_spacefactor:D = #1 } }
+  }
+\cs_new:Npn \__cjkxs_if_whatsit:T #1
+  { \int_compare:nNnT { \tex_lastnodetype:D } = { \c__cjkxs_whatsit_int } {#1} }
+\cs_new_protected:Npn \__cjkxs_follow:NN #1#2
+  { \tl_put_right:Nn \l__cjkxs_run_tl { #2 { \__cjkxs_outside:N #1 } } }
+
+% A group can end before the boundary is in sight.  NFSS schedules
+% \maybe@ic at the end of a text command.  Let it see the same token.
+\cs_new_protected:Npn \__cjkxs_defer:N #1
+  {
+    \group_insert_after:N \__cjkxs_outside:N
+    \group_insert_after:N #1
+  }
+\cs_new_protected:Npn \__cjkxs_outside:N #1
+  {
+    \tl_clear:N \l__cjkxs_run_tl
+    \__cjkxs_if_whatsit:T
+      {
+        \int_compare:nNnT { \tex_spacefactor:D } = { \c__cjkxs_sf_box_int }
+          { \tex_spacefactor:D = \l__cjkxs_color_sf_int }
+      }
+    \cs_set_protected:Npn \__cjkxs_continue:
+      {
+        \__cjkxs_boundary:N #1
+        \tl_if_empty:NTF \l__cjkxs_run_tl
+          { \__cjkxs_text_start: } { \l__cjkxs_run_tl }
+      }
+    \peek_meaning_remove:NTF \maybe@ic
+      { \peek_after:Nw \__cjkxs_continue_italic: }
+      { \peek_after:Nw \__cjkxs_continue: }
+  }
+\cs_new_protected:Npn \__cjkxs_continue_italic:
+  {
+    \cs_set_eq:NN \@let@token \l_peek_token
+    \__cjkxs_saved_italic:
+    \peek_after:Nw \__cjkxs_continue:
+  }
+
+\cs_new_protected:Npn \__cjkxs_open:
+  {
+    \peek_meaning_remove:NT \c_group_begin_token
+      {
+        \c_group_begin_token
+        \peek_meaning:NTF \c_group_end_token
+          { \__cjkxs_run_tail:N \__cjkxs_tail:N } { \__cjkxs_text_start: }
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_restart:N #1
+  { #1 \__cjkxs_text_start: }
+% Expand a literal abbreviation or a plain text template such as #1++
+% once, in place, so its characters participate in the same word.
+% Do not expand a command merely to find out what it prints.
+\regex_const:Nn \c__cjkxs_literal_regex { \A [A-Za-z0-9\x20!?()\[\]+.'\x60]+ \Z }
+\regex_const:Nn \c__cjkxs_template_regex
+  { \A [A-Za-z0-9\x20!?()\[\]+.'\x60]* \x23 1 [A-Za-z0-9\x20!?()\[\]+.'\x60]+ \Z }
+\cs_new_protected:Npn \__cjkxs_text_command:N #1
+  { \exp_args:Ne \__cjkxs_text_command:nN { \cs_parameter_spec:N #1 } #1 }
+\cs_new_protected:Npn \__cjkxs_text_command:nN #1#2
+  {
+    \tl_if_empty:nTF {#1}
+      {
+        \exp_args:NNe \regex_match:NnTF \c__cjkxs_literal_regex
+          { \cs_replacement_spec:N #2 }
+          { \exp_after:wN \__cjkxs_resume_run: }
+          { \__cjkxs_text_symbol:N #2 }
+      }
+      {
+        \str_if_eq:eeTF {#1} { \c_hash_str 1 }
+          {
+            \exp_args:NNe \regex_match:NnTF \c__cjkxs_template_regex
+              { \cs_replacement_spec:N #2 }
+              { \exp_after:wN \__cjkxs_resume_run: } { \__cjkxs_emit: }
+          }
+          { \__cjkxs_emit: }
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_resume_run:
+  { \peek_after:Nw \__cjkxs_run_next: }
+% NFSS may implement a text symbol as a short sequence of characters.
+\cs_new_protected:Npn \__cjkxs_text_symbol:N #1
+  {
+    \cs_if_exist:cTF { \f@encoding \token_to_str:N #1 }
+      {
+        \exp_args:NNe \regex_match:NnTF \c__cjkxs_literal_regex
+          { \cs_replacement_spec:c { \f@encoding \token_to_str:N #1 } }
+          { \__cjkxs_take:N } { \__cjkxs_emit: }
+      }
+      { \__cjkxs_emit: }
+  }
+
+% Colour changes
+% --------------
+
+% A colour push or pop leaves a PDF whatsit but preserves \spacefactor.
+% Carry the visible edge across it in either direction.
+\int_new:N \l__cjkxs_color_sf_int
+\int_set_eq:NN \l__cjkxs_color_sf_int \c__cjkxs_sf_normal_int
+\cs_new_protected:Npn \cjkxs@color
+  {
+    \__cjkxs_if_text:T
+      {
+        \__cjkxs_past_penalties:NT \__cjkxs_if_left:T
+          {
+            \int_set:Nn \l__cjkxs_color_sf_int { \tex_spacefactor:D }
+            \tex_spacefactor:D = \c__cjkxs_sf_box_int
+          }
+        \__cjkxs_past_penalties:NT \__cjkxs_if_japanese:T
+          { \tex_spacefactor:D = \c__cjkxs_sf_japanese_int }
+      }
+  }
+
+% \color ignores spaces following the specification.
+\cs_new_protected:Npn \cjkxs@colorstart
+  { \__cjkxs_if_text:T { \__cjkxs_read_color:N } }
+\cs_new_protected:Npn \__cjkxs_read_color:N #1
+  { \@ifnextchar [ { \__cjkxs_model:Nw #1 } { \__cjkxs_color:Nnn #1 { } } }
+\cs_new_protected:Npn \__cjkxs_model:Nw #1 [#2]
+  { \__cjkxs_color:Nnn #1 { [#2] } }
+\cs_new_protected:Npn \__cjkxs_color:Nnn #1#2#3
+  {
+    \cs_set_eq:NN \__cjkxs_resume_color: \__cjkxs_text_start:
+    \__cjkxs_after_japanese:n
+      { \cs_set_eq:NN \__cjkxs_resume_color: \__cjkxs_peek: }
+    #1 #2 {#3} \peek_remove_spaces:n { \__cjkxs_resume_color: }
+  }
+
 % Font changes
 % ------------
 
@@ -678,32 +1255,43 @@
 % At the end, remember a letter even if NFSS appends a kern.
 \cs_new_protected:Npn \__cjkxs_italic:
   {
-    \cs_set_eq:NN \__cjkxs_resume_italic: \prg_do_nothing:
+    \cs_set_eq:NN \__cjkxs_resume_italic: \__cjkxs_text_start:
     \__cjkxs_after_japanese:n
       { \cs_set_eq:NN \__cjkxs_resume_italic: \__cjkxs_peek: }
-    \token_if_cs:NT \@let@token
+    \bool_lazy_and:nnT
+      { ! \token_if_eq_meaning_p:NN \@let@token \space }
       {
-        \__cjkxs_if_glyph:TF
-          { \cs_set_eq:NN \__cjkxs_resume_italic: \__cjkxs_kern: } { }
+        \token_if_cs_p:N \@let@token ||
+        \token_if_eq_meaning_p:NN \@let@token \c_group_end_token
+      }
+      {
+        \__cjkxs_past_penalties:NT \__cjkxs_if_glyph:T
+          { \cs_set_eq:NN \__cjkxs_resume_italic: \__cjkxs_kern: }
       }
     \__cjkxs_saved_italic:
     \__cjkxs_resume_italic:
   }
+\cs_new:Npn \__cjkxs_if_glyph:T #1
+  { \__cjkxs_if_glyph:TF {#1} { } }
+\cs_new:Npn \__cjkxs_if_kern:T #1
+  { \int_compare:nNnT { \tex_lastnodetype:D } = { \c__cjkxs_kern_int } {#1} }
 \cs_new_protected:Npn \__cjkxs_kern:
   {
-    \int_compare:nNnT { \tex_lastnodetype:D } = { \c__cjkxs_kern_int }
+    \__cjkxs_past_penalties:NT \__cjkxs_if_kern:T
       {
         \__cjkxs_if_allowed:T
-          {
-            \exp_args:Nee \str_if_in:nnT
-              { \token_to_meaning:N \@let@token } { \token_to_str:N \CJK@@@ }
-              { \tex_spacefactor:D = \c__cjkxs_sf_italic_int }
-          }
+          { \tex_spacefactor:D = \c__cjkxs_sf_italic_int }
       }
   }
 
 \EveryCJKUse
   {
+    \bool_if:NF \l__cjkxs_active_bool
+      {
+        \everypar \exp_after:wN { \tex_the:D \everypar \__cjkxs_text_start: }
+        \tex_everyhbox:D \exp_after:wN
+          { \tex_the:D \tex_everyhbox:D \__cjkxs_text_start: }
+      }
     \cs_if_eq:NNF \maybe@ic@ \__cjkxs_italic:
       {
         \cs_set_eq:NN \__cjkxs_saved_italic: \maybe@ic@
@@ -716,14 +1304,76 @@
 % etoolbox reads patched definitions again with LaTeX2e catcodes.
 % Use ordinary control sequence names at the interface.
 \cs_new_eq:NN \cjkxs@utf \codepoint_str_generate:n
+\cs_new_protected:Npn \cjkxs@start
+  { \bool_if:NT \l__cjkxs_active_bool { \__cjkxs_text_start: } }
 \cs_new:Npn \cjkxs@ifactive { \bool_if:NT \l__cjkxs_active_bool }
-\cs_new_protected:Npn \cjkxs@cite
+\cs_new_protected:Npn \cjkxs@resume
   { \__cjkxs_after_japanese:n { \__cjkxs_peek: } }
+
+% A box may start with a Japanese character next to a Western glyph.
+% Read its UTF-8 bytes without expanding the contents of the box.
+\cs_new_protected:Npn \cjkxs@boxbefore #1
+  {
+    \__cjkxs_if_text:T
+      {
+        \__cjkxs_past_penalties:NT \__cjkxs_if_left:T
+          {
+            \tl_if_empty:nF {#1}
+              { \exp_args:Ne \__cjkxs_box_first:n { \tl_to_str:n {#1} } }
+          }
+        \XSpacingBefore {#1}
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_box_first:n #1
+  {
+    \exp_args:NNe \int_set:Nn \l__cjkxs_char_int { `\str_head:n {#1} }
+    \int_compare:nNnT { \l__cjkxs_char_int } > { "DF }
+      {
+        \int_compare:nNnT
+          {
+            \exp_args:Ne \getinhibitxspcode
+              {
+                \str_range:nnn {#1} { 1 }
+                  { \int_compare:nNnTF { \l__cjkxs_char_int } < { "F0 } {3} {4} }
+              }
+          } > { 1 } { \__cjkxs_insert: }
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_japanese_box:
+  {
+    \__cjkxs_if_text:T
+      {
+        \tex_spacefactor:D = \c__cjkxs_sf_japanese_int
+        \__cjkxs_peek:
+      }
+  }
 \cs_new_protected:Npn \cjkxs@boxend
   {
+    \scan_stop:
     \bool_if:NT \l__cjkxs_active_bool
-      { \__cjkxs_if_western:T { \group_insert_after:N \cjkxs@mark } }
+      {
+        \__cjkxs_past_penalties:NT \__cjkxs_if_western:T
+          { \group_insert_after:N \__cjkxs_western_box: }
+        \__cjkxs_past_penalties:NT \__cjkxs_if_japanese:T
+          { \group_insert_after:N \__cjkxs_japanese_box: }
+      }
   }
+\cs_new_protected:Npn \__cjkxs_western_box:
+  { \cjkxs@mark \peek_meaning:NT \tex_hbox:D { \__cjkxs_hbox:N } }
+\cs_new_protected:Npn \cjkxs@raiseend
+  {
+    \group_insert_after:N \__cjkxs_plain_tail:
+    \__cjkxs_past_penalties:NT \__cjkxs_if_western:T
+      { \group_insert_after:N \__cjkxs_western_tail: }
+    \__cjkxs_past_penalties:NT \__cjkxs_if_japanese:T
+      { \group_insert_after:N \__cjkxs_japanese_tail: }
+  }
+\cs_new_protected:Npn \__cjkxs_plain_tail:
+  { \cs_set_eq:NN \cjkxs@right \prg_do_nothing: }
+\cs_new_protected:Npn \__cjkxs_western_tail:
+  { \cs_set_eq:NN \cjkxs@right \cjkxs@mark }
+\cs_new_protected:Npn \__cjkxs_japanese_tail:
+  { \cs_set:Npn \cjkxs@right { \group_insert_after:N \__cjkxs_japanese_box: } }
 \ExplSyntaxOff
 
 % LaTeX2e interfaces
@@ -761,8 +1411,35 @@
   {\CJK@ignorespaces}{\cjkxs@after}{}{\cjkxs@failed\Unicode}
 
 \expandafter\patchcmd\csname mbox \endcsname
-  {\hbox{#1}}{\XSpacingBefore{#1}\hbox{#1\cjkxs@boxend}}%
+  {\hbox{#1}}{\cjkxs@boxbefore{#1}\hbox{#1\cjkxs@boxend}}%
   {}{\cjkxs@skipped\mbox}
+
+% In text, the formula used for the rule is not a math boundary.
+\expandafter\patchcmd\csname underline \endcsname
+  {\m@th$\relax}{\m@th$\cjkxs@ifactive{\null}\relax}%
+  {}{\cjkxs@skipped\underline}
+
+% LaTeX has already measured the text and evaluated the displacement
+% when it ships the box.  Only a zero displacement exposes its edges.
+\long\def\cjkxs@raised#1{%
+  \ifdim\@tempdima=\z@
+    \cjkxs@boxbefore{#1}\box\@tempboxa\cjkxs@right
+  \else
+    \box\@tempboxa
+  \fi}
+\def\cjkxs@raisetail{\aftergroup\cjkxs@raiseend}
+\def\cjkxs@patchraise#1#2{%
+  \patchcmd#1{\@begin@tempboxa\hbox{#2}}
+    {\@begin@tempboxa\hbox{\cjkxs@start#2\cjkxs@raisetail}}{%
+      \patchcmd#1{\box\@tempboxa\@end@tempboxa}
+        {\cjkxs@raised{#2}\@end@tempboxa}{}{\cjkxs@skipped#1}%
+    }{\cjkxs@skipped#1}}
+\begingroup\@makeother\#
+\gdef\cjkxs@patchraises{%
+  \cjkxs@patchraise\@irsbox{#3}%
+  \cjkxs@patchraise\@iirsbox{#4}}
+\endgroup
+\cjkxs@patchraises
 
 % #1 is the displayed text.  Only #2 does any typesetting.
 \long\def\cjkxs@span#1#2{\XSpacingBefore{#1}#2\XSpacingAfter{#1}}
@@ -797,7 +1474,12 @@
   \cjkxs@span{#2}{\cjkxs@orig@href#1\\{#2}}}
 
 \AddToHook{begindocument/end}{%
-  \pretocmd\@cite{\cjkxs@cite}{}{\cjkxs@skipped\@cite}%
+  \pretocmd\@cite{\cjkxs@resume}{}{\cjkxs@skipped\@cite}%
+  \ifdefined\@textcolor
+    \pretocmd\set@color{\cjkxs@color}{}{\cjkxs@skipped\set@color}%
+    \pretocmd\reset@color{\cjkxs@color}{}{\cjkxs@skipped\reset@color}%
+    \patchcmd\@textcolor{\color}{\cjkxs@colorstart\color}{}{\cjkxs@skipped\@textcolor}%
+  \fi
   \let\cjkxs@orig@ref\@setref
   \def\@setref{\cjkxs@setref\cjkxs@orig@ref}%
   \ifdefined\real@setref

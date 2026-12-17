@@ -9,7 +9,7 @@
   \usepackage[whole]{bxcjkjatype}
   \ifdefined\LateSpacing\else\usepackage{cjkxspacing}\fi
 \fi
-\usepackage{amsmath,url}
+\usepackage{amsmath,url,xcolor}
 \ifdefined\WithLinks
   \usepackage{hyperref}
   \ifdefined\kanjiskip\usepackage{pxjahyper}\fi
@@ -107,6 +107,39 @@
   \checkglue{2}{新\term 版}
   \checkglue{2}{新\term{}版}
   \checkglue{2}{新\witharg{API}版}
+  \checkglue{1}{新\textcolor{red}{API}}
+  \checkglue{1}{\textcolor{red}{API}版}
+  \checkglue{2}{新\textcolor{red}{API}版}
+  \checkglue{0}{\textcolor{red}{OK!}を}
+  \checkglue{1}{\textcolor{red}{(C++)}を}
+  \checkglue{1}{新\textcolor{red}{OK?}を}
+  \checkglue{0}{OK!\textcolor{red}{語}}
+  \checkglue{2}{新\textcolor[rgb]{1,0,0}{API}版}
+  \checkglue{2}{新{\color{red}API}版}
+  \checkglue{2}{新{\color[gray]{.5}\bfseries API}版}
+  \checkglue{2}{新\textcolor{red}{\textbf{API}}版}
+  \checkglue{2}{新\textbf{\textcolor{red}{API}}版}
+  \checkglue{2}{新\textcolor{red}{\textcolor{blue}{API}}版}
+  \checkglue{2}{新\textcolor{red}{\ensuremath{x}}版}
+  \checkglue{2}{新\mbox{\textcolor{red}{API}}版}
+  \checkglue{2}{新\mbox{\color[gray]{.5} API}版}
+  \checkglue{1}{新\mbox{\textcolor[gray]{.5}{ API }}版}
+  \checkglue{2}{新\nobreak\textcolor{red}{A}\nobreak 版}
+  \checkglue{0}{新\textcolor{red}{\kern0pt A\kern0pt}版}
+  \checkglue{0}{新\textcolor{red}{}版}
+  \checkglue{2}{文献\textcolor{red}{\cite{paper}}を}
+  \checkglue{2}{A\textcolor{red}{和}B}
+  \checkglue{2}{新\textcolor{red}{A和}版}
+  \checkglue{2}{新\textcolor{red}{和B}版}
+  \checkglue{0}{新\textcolor{red}{和文}版}
+  \checkglue{0}{新\textcolor{red}{+}版}
+  \checkglue{1}{新\textcolor{red}{ API }版}
+  \checkglue{0}{新 \textcolor{red}{API} 版}
+  \checkglue{0}{「\textcolor{red}{API}」}
+  \checklines{1}{日\textcolor{red}{\nobreak A}}
+  \checklines{1}{\textcolor{red}{A}\nobreak 日}
+  {\xspcode`A=0 \checkglue{0}{新\textcolor{red}{A}版}}
+  {\noautoxspacing \checkglue{0}{新\textcolor{red}{API}版}}
   \checkglue{1}{新\plusword 版}
   {\xspcode`+=3 \checkglue{2}{新\plusword 版}}
   \checkglue{2}{新\mbox{API}版}
@@ -127,6 +160,11 @@
     \checkglue{1}{新\href{https://example.org}{API }版}
     \checkglue{1}{新\href{https://example.org}{ API}版}
     \checkglue{2}{新\href{https://example.org}{\textbf{API}}版}
+    \checkglue{2}{新\href{https://example.org}{\textcolor{red}{API}}版}
+    \checkglue{2}{新\href{https://example.org}{\bfseries API}版}
+    \checkglue{2}{記号\href{https://example.org}{\ensuremath{+}}を}
+    \checkglue{2}{新\href{https://example.org}{\allowbreak A\nobreak}版}
+    \checkglue{0}{記号\href{https://example.org}{+\penalty0}を}
     \checkglue{0}{新\href{https://example.org}{和文}版}
     \checkglue{2}{新\href{https://example.org}{A和}版}
     \checkglue{2}{新\href{https://example.org}{和B}版}
@@ -148,6 +186,8 @@
     \DeclareXSpacingCommand{\countedterm}
     \checkglue{2}{新\countedterm 版}
     \assertnum{\termcalls}{2}
+    \checkglue{2}{新\mbox{\textcolor{red}{\countedterm}}版}
+    \assertnum{\termcalls}{4}
     {\xspcode`A=0 \checkglue{1}{新\mbox{API}版}}
     \ifdefined\WithLinks
       {\xspcode`A=0 \checkglue{1}{新\href{https://example.org}{API}版}}
