@@ -1244,19 +1244,42 @@
   { \__cjkxs_collect:nNn {#1} #2 { #3 {#4} } }
 
 % A space inside a command has already been set when the call returns.
-% Expand one level only.  The text may follow a counter assignment,
-% but a \relax taken as a macro argument is not a safe place to split.
+% Follow text macros one at a time, leaving the caller's input untouched.
 % A final \char may still need digits or a space from the caller.
 \seq_new:N \l__cjkxs_parts_seq
+\seq_new:N \l__cjkxs_pending_seq
+\tl_new:N \l__cjkxs_original_tl
+\regex_const:Nn \c__cjkxs_assignment_regex
+  {
+    \A ( \c{global}? \c{advance|multiply|divide}? ( \c{.+} )
+         [\cL.\cO.\cS.]+ \c{relax} ) (.+) \Z
+  }
 \regex_const:Nn \c__cjkxs_text_tail_regex
   {
-    \A
-    ( (?: \c{global}? \c{advance|multiply|divide}? ( \c{.+} )
-          [\cL.\cO.\cS.]+ \c{relax} )?? )
-    ( (?: [\cL.\cO.] | \c{relax} )*
-      (?: \cS. | \c{char|space} )
-      (?: [\cL.\cO.\cS.] | \c{char|space|relax} )* )
-    \Z
+    \A (?: [\cL.\cO.] | \c{relax} )*
+       (?: \cS. | \c{char|space} )
+       (?: [\cL.\cO.\cS.] | \c{char|space|relax} )* \Z
+  }
+% Digits after \char can come from a macro.  A backtick, however,
+% takes the next token literally, even if it is a control sequence.
+\regex_const:Nn \c__cjkxs_helper_regex
+  {
+    \A ( (?: [\cL.\cO.\cS.] | \c{space|relax}
+             | \c{char} [0-9'"] )* \c{char}? )
+       ( \c{.+} ) (.*) \Z
+  }
+\regex_const:Nn \c__cjkxs_parameters_regex { \A (?: \x23 [1-9] )* \Z }
+% Both patterns isolate a prefix, a control sequence and the rest
+% of the input.  The captures preserve spaces and argument braces.
+\cs_new_protected:Npn \__cjkxs_split:NNnF #1#2#3
+  {
+    \regex_extract_once:NnNTF #1 {#3} \l__cjkxs_parts_seq
+      {
+        \exp_args:Neee #2
+          { \seq_item:Nn \l__cjkxs_parts_seq { 2 } }
+          { \seq_item:Nn \l__cjkxs_parts_seq { 3 } }
+          { \seq_item:Nn \l__cjkxs_parts_seq { 4 } }
+      }
   }
 \cs_new_protected:Npn \__cjkxs_read_call:n #1
   {
@@ -1266,27 +1289,87 @@
   }
 \cs_new_protected:Npn \__cjkxs_replacement:n #1
   {
-    \regex_extract_once:NnNTF \c__cjkxs_text_tail_regex {#1} \l__cjkxs_parts_seq
-      {
-        \exp_args:Neee \__cjkxs_resume_text:nnn
-          { \seq_item:Nn \l__cjkxs_parts_seq { 2 } }
-          { \seq_item:Nn \l__cjkxs_parts_seq { 3 } }
-          { \seq_item:Nn \l__cjkxs_parts_seq { 4 } }
-      }
-      { \__cjkxs_keep_call:n {#1} }
+    \__cjkxs_split:NNnF \c__cjkxs_assignment_regex \__cjkxs_assignment:nnn {#1}
+      { \__cjkxs_probe:n {#1} }
   }
-\cs_new_protected:Npn \__cjkxs_resume_text:nnn #1#2#3
+% Only a known register assignment can be split at \relax.
+% Perform it before inspecting any of the following commands.
+\cs_new_protected:Npn \__cjkxs_assignment:nnn #1#2#3
   {
-    \tl_if_empty:nTF {#1}
-      { \__cjkxs_resume_run: #3 }
+    \bool_lazy_or:nnTF
+      { \token_if_int_register_p:N #2 }
+      { \token_if_eq_meaning_p:NN #2 \tex_count:D }
       {
-        \bool_lazy_or:nnTF
-          { \token_if_int_register_p:N #2 }
-          { \token_if_eq_meaning_p:NN #2 \tex_count:D }
-          { \l__cjkxs_run_tl #1 \__cjkxs_text_start: #3 }
-          { \__cjkxs_keep_call:n {#1#3} }
+        \l__cjkxs_run_tl #1
+        \tl_clear:N \l__cjkxs_run_tl
+        \__cjkxs_probe:n {#3}
+      }
+      { \__cjkxs_probe:n {#1#3} }
+  }
+
+\cs_new_protected:Npn \__cjkxs_probe:n #1
+  {
+    \group_begin:
+    \tl_set:Nn \l__cjkxs_original_tl {#1}
+    \seq_clear:N \l__cjkxs_pending_seq
+    \__cjkxs_probe_text:n {#1}
+  }
+\cs_new_protected:Npn \__cjkxs_stop_probe:
+  { \exp_args:NNV \group_end: \__cjkxs_keep_call:n \l__cjkxs_original_tl }
+% Bound both the number of substitutions and the size of the result.
+% On either limit leave the original material to TeX.
+\cs_new_protected:Npn \__cjkxs_probe_text:n #1
+  {
+    \int_compare:nNnTF { \tl_count_tokens:n {#1} } > { 1024 }
+      { \__cjkxs_stop_probe: }
+      {
+        \regex_match:NnTF \c__cjkxs_text_tail_regex {#1}
+          { \group_end: \__cjkxs_resume_run: #1 }
+          {
+            \__cjkxs_split:NNnF \c__cjkxs_helper_regex \__cjkxs_helper:nnn {#1}
+              { \__cjkxs_stop_probe: }
+          }
       }
   }
+
+% The same helper can occur twice in a word.  Only a repeated input
+% suffix means that expansion has made no progress.
+\msg_new:nnn { cjkxspacing } { recursive-command }
+  { Circular~expansion~of~text~command~'#1'. }
+\cs_new_protected:Npn \__cjkxs_helper:nnn #1#2#3
+  {
+    \bool_lazy_and:nnTF
+      { \token_if_macro_p:N #2 }
+      { \int_compare_p:nNn { \seq_count:N \l__cjkxs_pending_seq } < { 32 } }
+      {
+        \seq_if_in:NnTF \l__cjkxs_pending_seq {#2#3}
+          {
+            \group_end:
+            \msg_error:nnx { cjkxspacing } { recursive-command } { \token_to_str:N #2 }
+            \l__cjkxs_run_tl
+          }
+          {
+            \seq_put_right:Nn \l__cjkxs_pending_seq {#2#3}
+            \exp_args:Ne \__cjkxs_arguments:nnNn
+              { \cs_parameter_spec:N #2 } {#1} #2 {#3}
+          }
+      }
+      { \__cjkxs_stop_probe: }
+  }
+% TeX itself consumes the arguments.  First check that they are
+% undelimited and that none would have to come from outside the call.
+\cs_new_protected:Npn \__cjkxs_arguments:nnNn #1#2#3#4
+  {
+    \regex_match:NnTF \c__cjkxs_parameters_regex {#1}
+      {
+        \int_compare:nNnTF { \str_count:n {#1} / 2 } > { \tl_count:n {#4} }
+          { \__cjkxs_stop_probe: }
+          { \exp_args:No \__cjkxs_expanded:nn {#3#4} {#2} }
+      }
+      { \__cjkxs_stop_probe: }
+  }
+\cs_new_protected:Npn \__cjkxs_expanded:nn #1#2
+  { \__cjkxs_probe_text:n {#2#1} }
 
 % Keep trailing punctuation separate until we know whether a space follows.
 \tl_new:N \l__cjkxs_marks_tl

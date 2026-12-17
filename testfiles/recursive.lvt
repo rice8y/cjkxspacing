@@ -1,0 +1,154 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+\input cjkxspacing-test.tex
+\documentclass{article}
+\usepackage{cjkxspacing}
+\input{checks.tex}
+\input{metrics.tex}
+
+% Only the outer commands are declared.
+\def\languageName#1{#1++\space}
+\def\languageLabel#1{\languageName{#1}}
+\def\join#1#2{#1#2}
+\def\phrase#1{\join{#1}{ }}
+\def\word#1{#1}
+\def\code#1{\char#1}
+\def\pluscode{43}
+\def\Z{43}
+\def\grade#1{#1\code{43}}
+\def\plus{\code{43}}
+\def\doubleplus{\plus\plus\relax\space}
+\def\symbols{\char'53\plus\char"2B\plus\relax\space}
+\def\skipTwo#1#2{}
+\def\pick#1#2#3#4#5#6#7#8#9{#9#1\space}
+\def\exampleText#1{\word{#1}}
+\def\exampleCode#1{\word{\code{#1}}}
+\newcount\calls
+\protected\def\counted#1{\global\advance\calls by 1\relax\languageLabel{#1}}
+\DeclareXSpacingCommand[C][1]{\languageLabel}
+\DeclareXSpacingCommand[C][1]{\counted}
+\DeclareXSpacingCommand[C][1]{\exampleText}
+\DeclareXSpacingCommand[A][1]{\exampleCode}
+
+% A speculative expansion of \the or \ifnum would see the old value.
+\newcount\serial
+\def\serialNumber{\the\serial\space}
+\def\serialLabel{\ifnum\serial=11 Eleven\else X\fi\space}
+\def\nextItem#1{\global\advance\serial by 1\relax#1}
+\def\change#1{\def\word##1{Changed}\word{#1}\space}
+\def\discard#1\relax#2{}
+\def\indirect#1{\discard2\relax X#1\space}
+\DeclareXSpacingCommand[A][1]{\nextItem}
+\DeclareXSpacingCommand[A][1]{\change}
+\DeclareXSpacingCommand[A][1]{\indirect}
+
+\newcommand*\samples{%
+  \global\serial=9\relax
+  \sample{\languageLabel{C}}\sample{\counted{C}}%
+  \sample{\exampleText{\languageLabel{C}}}%
+  \sample{\exampleText{\phrase{C++}}}%
+  \sample{\exampleText{\phrase{C++.}}}%
+  \sample{\exampleText{\word{\word{C++}}\space}}%
+  \sample{\exampleText{\word{C}\word{++}\space}}%
+  \sample{\exampleText{\languageName{C}\languageName{C}}}%
+  \sample{\exampleText{Use \word{C}\word{++}.\space}}%
+  \sample{\exampleText{\word{A}\space\word{C}++ }}%
+  \sample{\exampleText{A\word{V}\word{f}\word{i}\space}}%
+  \sample{\exampleText{C\doubleplus}}%
+  \sample{\exampleText{C\symbols}}%
+  \sample{\exampleText{\skipTwo\relax X\languageName{C}}}%
+  \sample{\exampleText{\pick{++}2345678C}}%
+  \sample{\exampleText{\grade{A}}. }%
+  \sample{\exampleCode{\pluscode}. }%
+  \sample{\exampleText{\char\pluscode.\space}}%
+  \sample{\exampleText{\char`\Z\space}}%
+  \sample{\exampleText{\char+`\Z\space}}%
+  \sample{\exampleCode{4}3. }\sample{\exampleCode{43} }%
+  \sample{\exampleCode{43} \space}%
+  \sample{f\exampleCode{105}}\sample{\exampleCode{102}i}%
+  \sample{A\exampleCode{86}}\sample{\exampleCode{65}V}%
+  \sample{\nextItem{\serialNumber}}\sample{\nextItem{\serialLabel}}%
+  \sample{\change{X}}\sample{\indirect{Word}}}
+
+% Intercept the handoff to TeX so an incomplete call never reads the
+% test harness and an intentionally recursive one never gets typeset.
+\ExplSyntaxOn
+\cs_new_protected:Npn \checktext #1#2
+  {
+    \group_begin:
+    \cs_set_protected:Npn \__cjkxs_keep_call:n ##1
+      { \errmessage{Unexpected~fallback} }
+    \cs_set_protected:Npn \__cjkxs_resume_run: ##1 \q_stop
+      {
+        \tl_if_eq:nnF {#2} {##1} { \errmessage{Changed~text~during~probe} }
+        \int_gincr:N \checks
+      }
+    \__cjkxs_probe:n {#1} \q_stop
+    \group_end:
+  }
+\cs_new_protected:Npn \checkstop #1
+  {
+    \group_begin:
+    \cs_set_protected:Npn \__cjkxs_resume_run:
+      { \errmessage{Expected~fallback} }
+    \cs_set_protected:Npn \__cjkxs_keep_call:n ##1
+      {
+        \tl_if_eq:nnF {#1} {##1} { \errmessage{Changed~input~on~fallback} }
+        \int_gincr:N \checks
+      }
+    \__cjkxs_probe:n {#1}
+    \group_end:
+  }
+\cs_new_protected:Npn \checkguards
+  {
+    \checkstop { \join {C} ~ }
+    \checkstop { C++ ~ \word { \join {C} } }
+    \checkstop { C++ ~ \word { {Grouped} } }
+    \checkstop { C++ ~ \word { \char + `\Z } }
+    \checkstop { C++ ~ \word { \iftrue X \fi } }
+    \checkstop { \discard 2 \relax X C++ \space }
+    \checkstop { \word { \iftrue C++ \else \undefined \fi \space } }
+    \checkstop { \word { \advance \serial by~1 \relax \the \serial \space } }
+    \checktext { \word {C} ~ ~ \join {A} {B} \space } { C ~ ~ AB \space }
+    \checktext { \word {C} \word {++} \relax \space } { C++ \relax \space }
+    \exp_args:Ne \checktext
+      { \prg_replicate:nn {32} { \exp_not:N \word } C++ ~ } { C++ ~ }
+    \exp_args:Ne \checkstop
+      { \prg_replicate:nn {33} { \exp_not:N \word } C++ ~ }
+    \exp_args:Ne \checkstop { \prg_replicate:nn {1024} { A } ~ }
+    % Count the saved prefix when expansion enlarges the suffix.
+    \cs_set:Npn \longtail { ABCD ~ }
+    \exp_args:Nee \checktext
+      { \prg_replicate:nn {1019} { A } \exp_not:N \longtail }
+      { \prg_replicate:nn {1019} { A } ABCD ~ }
+    \exp_args:Ne \checkstop
+      { \prg_replicate:nn {1020} { A } \exp_not:N \longtail }
+    \group_begin:
+    \msg_redirect_name:nnn { cjkxspacing } { recursive-command } { none }
+    \cs_set_protected:Npn \__cjkxs_keep_call:n ##1
+      { \errmessage{Cycle~passed~to~TeX} }
+    \cs_set:Npn \cycleA ##1 { \cycleA {##1} }
+    \cs_set:Npn \cycleB ##1 { X \cycleC {##1} }
+    \cs_set:Npn \cycleC ##1 { \cycleB {##1} }
+    % The pending word must still be emitted once on each cycle.
+    \tl_set:Nn \l__cjkxs_run_tl { \int_gincr:N \checks }
+    \__cjkxs_probe:n { \cycleA {C} }
+    \__cjkxs_probe:n { \cycleB {C} }
+    \group_end:
+  }
+\ExplSyntaxOff
+
+\begin{document}
+\recordtrue\samples
+\recordfalse\checks=0 \calls=0
+\begin{uCJK}
+  \samples
+  \assertnum{\calls}{1}
+  \assertnum{\serial}{11}
+  \checkglue{1}{言語\languageLabel{C}入門}
+  \checkglue{2}{言語\exampleText{\languageLabel{C}Guide}入門}
+  \checkglue{1}{評価\exampleText{\grade{A}}相当}
+  {\xspcode43=3 \checkglue{2}{評価\exampleText{\grade{A}}相当}}
+\end{uCJK}
+\checkguards
+\end{document}
