@@ -619,10 +619,10 @@
           {
             \cs_set:cpn { __cjkxs_char_ #1 : } {#2}
             \tl_if_empty:nTF {#3}
-              { \cs_set_eq:cN { __cjkxs_collect_ #1 :N } \tex_undefined:D }
+              { \cs_set_eq:cN { __cjkxs_collect_ #1 :NN } \tex_undefined:D }
               {
-                \cs_set_protected:cpn { __cjkxs_collect_ #1 :N }
-                  { \__cjkxs_collect:nn {#3} }
+                \cs_set_protected:cpn { __cjkxs_collect_ #1 :NN }
+                  { \__cjkxs_collect:nNn {#3} }
               }
           }
           { \msg_error:nn { cjkxspacing } { bad-arity } }
@@ -1232,22 +1232,70 @@
 \cs_new_protected:Npn \__cjkxs_restart:N #1
   { #1 \__cjkxs_text_start: }
 
-% With a known argument count we can look past the whole call without
-% executing it.  Keep any trailing punctuation separate until we know
-% whether a space follows.
-\tl_new:N \l__cjkxs_marks_tl
-\cs_new_protected:Npn \__cjkxs_collect:nn #1#2
+% Collect the mandatory arguments without expanding them.  The reader
+% receives the complete call, including the command token.
+\cs_new_protected:Npn \__cjkxs_collect:nNn #1#2#3
   {
     \int_compare:nNnTF {#1} = { 0 }
-      {
-        \tl_put_right:Nn \l__cjkxs_run_tl {#2}
-        \tl_clear:N \l__cjkxs_marks_tl
-        \peek_after:Nw \__cjkxs_collected:
-      }
-      { \exp_args:Ne \__cjkxs_collect:nnn { \int_eval:n { #1 - 1 } } {#2} }
+      { #2 {#3} }
+      { \exp_args:Ne \__cjkxs_collect:nNnn { \int_eval:n { #1 - 1 } } #2 {#3} }
   }
-\cs_new_protected:Npn \__cjkxs_collect:nnn #1#2#3
-  { \__cjkxs_collect:nn {#1} { #2 {#3} } }
+\cs_new_protected:Npn \__cjkxs_collect:nNnn #1#2#3#4
+  { \__cjkxs_collect:nNn {#1} #2 { #3 {#4} } }
+
+% A space inside a command has already been set when the call returns.
+% Expand one level only.  The text may follow a counter assignment,
+% but a \relax taken as a macro argument is not a safe place to split.
+% A final \char may still need digits or a space from the caller.
+\seq_new:N \l__cjkxs_parts_seq
+\regex_const:Nn \c__cjkxs_text_tail_regex
+  {
+    \A
+    ( (?: \c{global}? \c{advance|multiply|divide}? ( \c{.+} )
+          [\cL.\cO.\cS.]+ \c{relax} )?? )
+    ( (?: [\cL.\cO.] | \c{relax} )*
+      (?: \cS. | \c{char|space} )
+      (?: [\cL.\cO.\cS.] | \c{char|space|relax} )* )
+    \Z
+  }
+\cs_new_protected:Npn \__cjkxs_read_call:n #1
+  {
+    \exp_args:Ne \token_if_macro:NTF { \tl_head:n {#1} }
+      { \exp_args:No \__cjkxs_replacement:n {#1} }
+      { \__cjkxs_keep_call:n {#1} }
+  }
+\cs_new_protected:Npn \__cjkxs_replacement:n #1
+  {
+    \regex_extract_once:NnNTF \c__cjkxs_text_tail_regex {#1} \l__cjkxs_parts_seq
+      {
+        \exp_args:Neee \__cjkxs_resume_text:nnn
+          { \seq_item:Nn \l__cjkxs_parts_seq { 2 } }
+          { \seq_item:Nn \l__cjkxs_parts_seq { 3 } }
+          { \seq_item:Nn \l__cjkxs_parts_seq { 4 } }
+      }
+      { \__cjkxs_keep_call:n {#1} }
+  }
+\cs_new_protected:Npn \__cjkxs_resume_text:nnn #1#2#3
+  {
+    \tl_if_empty:nTF {#1}
+      { \__cjkxs_resume_run: #3 }
+      {
+        \bool_lazy_or:nnTF
+          { \token_if_int_register_p:N #2 }
+          { \token_if_eq_meaning_p:NN #2 \tex_count:D }
+          { \l__cjkxs_run_tl #1 \__cjkxs_text_start: #3 }
+          { \__cjkxs_keep_call:n {#1#3} }
+      }
+  }
+
+% Keep trailing punctuation separate until we know whether a space follows.
+\tl_new:N \l__cjkxs_marks_tl
+\cs_new_protected:Npn \__cjkxs_keep_call:n #1
+  {
+    \tl_put_right:Nn \l__cjkxs_run_tl {#1}
+    \tl_clear:N \l__cjkxs_marks_tl
+    \peek_after:Nw \__cjkxs_collected:
+  }
 \cs_new_protected:Npn \__cjkxs_collected:
   {
     \__cjkxs_space:Nn \__cjkxs_call_end:
@@ -1285,7 +1333,9 @@
       }
       {
         \tl_put_right:NV \l__cjkxs_run_tl \l__cjkxs_marks_tl
-        \cs_if_exist_use:cF { __cjkxs_collect_ \cs_to_str:N #1 :N }
+        % The pending call may change the meaning of the next one.
+        \cs_if_exist_use:cTF { __cjkxs_collect_ \cs_to_str:N #1 :NN }
+          { \__cjkxs_keep_call:n }
           { \l__cjkxs_run_tl }
       }
     #1
@@ -1293,7 +1343,7 @@
 \cs_new_protected:Npn \__cjkxs_continue_call:
   {
     \tl_if_empty:NTF \l__cjkxs_marks_tl
-      { \__cjkxs_collect:nn { 0 } } { \__cjkxs_call_break: }
+      { \__cjkxs_keep_call:n } { \__cjkxs_call_break: }
   }
 
 % A penalty ends the ligature search.  Pass its arguments and the
@@ -1362,7 +1412,7 @@
 
 % Expand a literal abbreviation or a plain text template such as #1++
 % once, in place, so its characters participate in the same word.
-% Do not expand a command merely to find out what it prints.
+% Other commands require an explicit argument count to enter the reader.
 \regex_const:Nn \c__cjkxs_literal_regex { \A [A-Za-z0-9\x20!?()\[\]+.'\x60]+ \Z }
 \regex_const:Nn \c__cjkxs_template_regex
   { \A [A-Za-z0-9\x20!?()\[\]+.'\x60]* \x23 1 [A-Za-z0-9\x20!?()\[\]+.'\x60]+ \Z }
@@ -1404,7 +1454,8 @@
 % particular, the last character can affect a following full stop.
 \cs_new_protected:Npn \__cjkxs_opaque:N #1
   {
-    \cs_if_exist_use:cF { __cjkxs_collect_ \cs_to_str:N #1 :N }
+    \cs_if_exist_use:cTF { __cjkxs_collect_ \cs_to_str:N #1 :NN }
+      { \__cjkxs_read_call:n }
       { \__cjkxs_emit: }
   }
 

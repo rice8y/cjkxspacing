@@ -1,0 +1,74 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+\input cjkxspacing-test.tex
+\documentclass{article}
+\usepackage{cjkxspacing}
+\input{checks.tex}
+\input{metrics.tex}
+
+\newcount\calls
+\protected\def\term#1{\global\advance\calls by 1\relax#1}
+\protected\def\languageName#1{\global\advance\calls by 1\relax#1++\space}
+\protected\def\blank#1{\global\advance\calls by 1\relax#1++ }
+\protected\def\endchar#1{\global\advance\calls by 1\relax#1\char43}
+\newcommand*\grade[1]{#1\char43}
+\newcommand*\pair[2]{#1#2\space}
+\newcommand*\letterf{\char102}
+\newcommand*\letterA{\char65}
+\newcommand*\plusspace{\char43\relax\space}
+\chardef\pluschar=43
+\protected\def\changegrade{\def\grade##1{ZZZ}}
+\def\discard#1\relax#2{}
+\protected\def\indirect#1{\discard2\relax X#1\space}
+\DeclareXSpacingCommand[A][1]{\term}
+\DeclareXSpacingCommand[C][1]{\languageName}
+\DeclareXSpacingCommand[C][1]{\blank}
+\DeclareXSpacingCommand[C][1]{\endchar}
+\DeclareXSpacingCommand[A][1]{\grade}
+\DeclareXSpacingCommand[A][2]{\pair}
+\DeclareXSpacingCommand[f][0]{\letterf}
+\DeclareXSpacingCommand[A][0]{\letterA}
+\DeclareXSpacingCommand[+][0]{\plusspace}
+\DeclareXSpacingCommand[+][0]{\pluschar}
+\DeclareXSpacingCommand[A][0]{\changegrade}
+\DeclareXSpacingCommand[A][1]{\indirect}
+
+\newcommand*\samples{%
+  \sample{\languageName{C}}\sample{\blank{C}}\sample{\pair{C}{++}}%
+  \sample{\term{C++\space}}\sample{\term{C++ }}%
+  \sample{\term{C++.\space}}\sample{\term{C++:\space}}%
+  \sample{\term{API.\space}}\sample{\term{Word.\space}}%
+  \sample{\term{C++ Edition}}\sample{\term{C++.\space Next}}%
+  \sample{\term{C++\space C++\space}}%
+  \sample{C\plusspace}\sample{C\pluschar. }%
+  % A number may continue outside the replacement text. Its first
+  % trailing space terminates the number and sets no glue.
+  \sample{\term{C\char4}3. }\sample{\term{C\char43}. }%
+  \sample{\term{A\char"2B}. }\sample{\term{A\char'53}. }%
+  \sample{\endchar{A}. }\sample{\endchar{A}, }%
+  \sample{\endchar{A} }\sample{\endchar{A}\space}\sample{\endchar{A} \space}%
+  \sample{\grade{A}. }\sample{\grade{A}.''\space}%
+  \sample{\grade{A} }\sample{\grade{A}\space}\sample{\grade{A} \space}%
+  \sample{\grade{A}\relax\space}%
+  % The first command changes the next one. In the indirect call the
+  % helper consumes both the apparent delimiter and the following X.
+  \sample{\changegrade\grade{A}. }\sample{\indirect{Word}}%
+  % Keep ligatures and kerns on either side of a call.
+  \sample{\letterf i}\sample{\letterA V}%
+  \sample{f\grade{i}}\sample{A\grade{V}}\sample{f\pair{i}{++}}}
+
+\begin{document}
+\recordtrue\samples
+\edef\expectedcalls{\the\calls}
+\recordfalse\checks=0 \calls=0
+\begin{uCJK}
+  \samples
+  \assertnum{\calls}{\expectedcalls}
+  \checkglue{1}{評価\grade{A}相当}
+  \checkglue{1}{言語\languageName{C}入門}
+  \checkglue{2}{言語\term{C++\space Guide}入門}
+  {\xspcode43=3
+   \checkglue{2}{評価\grade{A} 相当}
+   \checkglue{1}{評価\grade{A} \space 相当}}
+\end{uCJK}
+\end{document}
