@@ -1,0 +1,60 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+\input cjkxspacing-test.tex
+\documentclass{article}
+\usepackage{cjkxspacing}
+\input{checks.tex}
+\input{metrics.tex}
+
+\newcount\calls
+\protected\def\term#1{\global\advance\calls by 1\relax#1}
+\DeclareXSpacingCommand[A][1]{\term}
+
+\newcommand*\punctuate[1]{%
+  \sample{\term{#1}. }\sample{\term{#1}, }\sample{\term{#1}; }%
+  \sample{\term{#1}: }\sample{\term{#1}! }\sample{\term{#1}? }%
+  \sample{\term{#1}) }\sample{\term{#1}] }\sample{\term{#1}' }%
+  \sample{\term{#1}'' }\sample{\term{#1}.) }\sample{\term{#1}). }%
+  \sample{\term{#1}.'') }\sample{\term{#1}?! }\sample{\term{#1}... }%
+  \sample{\term{#1})] }\sample{\term{#1}.\nobreak\space}\sample{\term{#1}!? }%
+  \sample{\term{#1}?!! }\sample{\term{#1}.. }\sample{\term{#1}:) }}
+\newcommand*\wordcases{%
+  \punctuate{C++}\punctuate{C\char43\relax}\punctuate{O.K.}%
+  \punctuate{API}\punctuate{yes}\punctuate{f}\punctuate{T}%
+  \punctuate{OK!}\punctuate{word!}\punctuate{ffi}\punctuate{---}%
+  \punctuate{f)}\punctuate{\textbf{C++}}}
+\newcommand*\samples{%
+  \wordcases
+  \frenchspacing\wordcases\nonfrenchspacing
+  \sample{\term{C++}.\space}%
+  \sample{\term{C++}.~}%
+  \sample{\term{C++}.\relax\space}%
+  \sample{\term{C++}.\allowbreak\space}%
+  \sample{\term{C++}\nobreak.\space}%
+  \sample{\term{C\char43}\relax. }%
+  \sample{\term{C++}.\penalty0 \space}%
+  \sample{\term{C++}.\nolinebreak[3]\space}%
+  \sample{\term{C++}:\linebreak[1]\space}%
+  \sample{\term{C++}.)''\nobreak\space}%
+  \sample{\term{API}.)\nobreak\space}%
+  % A marked period still has its native sentence code. A later
+  % explicit change to that code takes precedence.
+  {\ifrecord\else\xspcode46=0 \fi
+   \sample{\term{C++}. }\sample{\term{API}. }%
+   \sfcode46=1750 \sample{\term{C++}. }}%
+  \sample{\term{f}i }\sample{\term{A}V }}
+
+\begin{document}
+\recordtrue\samples
+\recordfalse\checks=0 \calls=0
+\begin{uCJK}
+  \samples
+  \assertnum{\calls}{\checks}
+  \checkglue{1}{語\term{C++}. 入門}
+  \checkglue{2}{語\term{C++}.入門}
+  \checkglue{0}{\term{C++}入門}
+  \checkglue{1}{\term{C++}.\nobreak 入門}
+  \checkglue{0}{\term{API}!\penalty0 入門}
+  {\xspcode46=0 \checkglue{0}{\term{C++}.入門}}
+\end{uCJK}
+\end{document}

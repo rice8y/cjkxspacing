@@ -1014,10 +1014,12 @@
   {
     \l__cjkxs_run_tl
     % A text symbol can hide a marked character in its expansion.
-    \if_mode_horizontal:
-      \if_int_compare:w \tex_spacefactor:D = \c__cjkxs_sf_blocked_int
-        \tex_spacefactor:D = \c__cjkxs_sf_normal_int
-      \fi:
+    \mode_if_horizontal:T { \__cjkxs_unmark: }
+  }
+\cs_new_protected:Npn \__cjkxs_unmark:
+  {
+    \if_int_compare:w \tex_spacefactor:D = \c__cjkxs_sf_blocked_int
+      \tex_spacefactor:D = \c__cjkxs_sf_normal_int
     \fi:
   }
 \cs_new_protected:Npn \__cjkxs_native:N #1
@@ -1104,6 +1106,7 @@
 % TeX gives both OK! and OK. a space factor of 1000, and ) and ]
 % inherit the preceding factor.  Use the actual last character at a
 % Japanese boundary, leaving TeX's own value intact before a space.
+\str_const:Nn \c__cjkxs_punctuation_str { !?.,:;)]' }
 \cs_new_protected:Npn \__cjkxs_tail:N #1
   {
     \token_if_active:NF #1 { \__cjkxs_tail:n {#1} }
@@ -1115,7 +1118,7 @@
         \int_compare:nNnTF { \getxspcode {#1} } < { 2 }
           { \__cjkxs_boundary:N \c__cjkxs_sf_blocked_int }
           {
-            \tl_if_in:nnTF { !?.,:;)]' } {#1}
+            \str_if_in:NnTF \c__cjkxs_punctuation_str {#1}
               { \__cjkxs_boundary:N \c__cjkxs_sf_normal_int }
               {
                 \cs_if_exist:NT \__cjkxs_resume_color:
@@ -1230,13 +1233,15 @@
   { #1 \__cjkxs_text_start: }
 
 % With a known argument count we can look past the whole call without
-% executing it.  A token between two glyphs would break a ligature,
-% so return the call intact unless a space follows.
+% executing it.  Keep any trailing punctuation separate until we know
+% whether a space follows.
+\tl_new:N \l__cjkxs_marks_tl
 \cs_new_protected:Npn \__cjkxs_collect:nn #1#2
   {
     \int_compare:nNnTF {#1} = { 0 }
       {
         \tl_put_right:Nn \l__cjkxs_run_tl {#2}
+        \tl_clear:N \l__cjkxs_marks_tl
         \peek_after:Nw \__cjkxs_collected:
       }
       { \exp_args:Ne \__cjkxs_collect:nnn { \int_eval:n { #1 - 1 } } {#2} }
@@ -1245,22 +1250,114 @@
   { \__cjkxs_collect:nn {#1} { #2 {#3} } }
 \cs_new_protected:Npn \__cjkxs_collected:
   {
-    \__cjkxs_space:Nn \__cjkxs_before_space:
-      { \token_if_cs:NTF \l_peek_token { \__cjkxs_more:N } { \l__cjkxs_run_tl } }
+    \__cjkxs_space:Nn \__cjkxs_call_end:
+      {
+        \token_if_other:NTF \l_peek_token
+          { \__cjkxs_punctuation:N }
+          {
+            \token_if_cs:NTF \l_peek_token
+              { \__cjkxs_more:N } { \__cjkxs_flush: }
+          }
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_flush:
+  { \exp_after:wN \l__cjkxs_run_tl \l__cjkxs_marks_tl }
+\cs_new_protected:Npn \__cjkxs_punctuation:N #1
+  {
+    \str_if_in:NnTF \c__cjkxs_punctuation_str {#1}
+      {
+        \tl_put_right:Nn \l__cjkxs_marks_tl {#1}
+        \peek_after:Nw \__cjkxs_collected:
+      }
+      { \__cjkxs_flush: #1 }
   }
 \cs_new_protected:Npn \__cjkxs_more:N #1
   {
     \token_case_meaning:NnF #1
       {
-        \relax      { \__cjkxs_collect:nn { 0 } }
-        \nobreak    { \__cjkxs_collect:nn { 0 } }
-        \allowbreak { \__cjkxs_collect:nn { 0 } }
+        \relax       { \__cjkxs_continue_call: }
+        \nobreak     { \__cjkxs_continue_call: }
+        \allowbreak  { \__cjkxs_continue_call: }
+        \break       { \__cjkxs_call_break: }
+        \penalty     { \__cjkxs_call_break: }
+        \linebreak   { \__cjkxs_call_break: }
+        \nolinebreak { \__cjkxs_call_break: }
       }
       {
+        \tl_put_right:NV \l__cjkxs_run_tl \l__cjkxs_marks_tl
         \cs_if_exist_use:cF { __cjkxs_collect_ \cs_to_str:N #1 :N }
           { \l__cjkxs_run_tl }
       }
     #1
+  }
+\cs_new_protected:Npn \__cjkxs_continue_call:
+  {
+    \tl_if_empty:NTF \l__cjkxs_marks_tl
+      { \__cjkxs_collect:nn { 0 } } { \__cjkxs_call_break: }
+  }
+
+% A penalty ends the ligature search.  Pass its arguments and the
+% decision at a later Japanese boundary to the ordinary word scanner.
+\cs_new_protected:Npn \__cjkxs_call_break:
+  {
+    \tl_if_empty:NF \l__cjkxs_marks_tl
+      {
+        \exp_args:NV \__cjkxs_append_marks:n \l__cjkxs_marks_tl
+        \exp_args:Ne \__cjkxs_tail:N { \tl_item:Nn \l__cjkxs_marks_tl { -1 } }
+      }
+    \l__cjkxs_run_tl
+  }
+
+% A period maps both the marker in C++ and the factor in API to
+% 1000.  Read the factor before the period by expansion alone, so TeX
+% can still form ligatures and insert font kerns across the boundary.
+\cs_new_protected:Npn \__cjkxs_call_end:
+  {
+    \tl_if_empty:NTF \l__cjkxs_marks_tl
+      { \__cjkxs_before_space: }
+      {
+        \exp_args:NV \__cjkxs_append_marks:n \l__cjkxs_marks_tl
+        \l__cjkxs_run_tl
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_append_marks:n #1
+  { \tl_put_right:Nn \l__cjkxs_run_tl { \__cjkxs_capture:n {#1} } }
+\cs_new:Npn \__cjkxs_capture:n #1
+  {
+    \mode_if_horizontal:TF
+      { \exp_args:Ne \__cjkxs_marks:nn { \int_value:w \tex_spacefactor:D } {#1} }
+      {#1}
+  }
+\cs_new:Npn \__cjkxs_marks:nn #1#2
+  {
+    #2
+    \tex_spacefactor:D = #1 \scan_stop:
+    \__cjkxs_unmark:
+    \tl_map_function:nN {#2} \__cjkxs_adjust:N
+  }
+
+% Apply TeX's space factor rule to the original codes.  A zero code
+% inherits the factor, as in a closing quote after a full stop.
+\cs_new_protected:Npn \__cjkxs_adjust:N #1
+  {
+    \exp_args:Ne \__cjkxs_adjust:n
+      {
+        \int_compare:nNnTF { \char_value_sfcode:n { `#1 } }
+          = { \c__cjkxs_sf_blocked_int }
+          { \cs_if_exist_use:cF { __cjkxs_sf_ \int_value:w `#1 : } { 1000 } }
+          { \char_value_sfcode:n { `#1 } }
+      }
+  }
+\cs_new_protected:Npn \__cjkxs_adjust:n #1
+  {
+    \int_compare:nNnT {#1} > { 0 }
+      {
+        \bool_lazy_and:nnTF
+          { \int_compare_p:nNn {#1} > { \c__cjkxs_sf_normal_int } }
+          { \int_compare_p:nNn { \tex_spacefactor:D } < { \c__cjkxs_sf_normal_int } }
+          { \tex_spacefactor:D = \c__cjkxs_sf_normal_int }
+          { \tex_spacefactor:D = #1 \scan_stop: }
+      }
   }
 
 % Expand a literal abbreviation or a plain text template such as #1++

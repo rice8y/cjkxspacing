@@ -1,0 +1,20 @@
+% Copyright (C) 2026 Eito Yoneyama
+% SPDX-License-Identifier: LPPL-1.3c-or-later
+% Record native TeX metrics outside uCJK, then repeat the same calls
+% inside it. Removing the space isolates font kerns and ligatures.
+\newif\ifrecord
+\newcommand*\sample[1]{%
+  \setbox0=\hbox{#1%
+    \xdef\metrics{\the\lastskip}%
+    \unskip
+    \xdef\metrics{\metrics/\the\lastnodetype}}%
+  \edef\metrics{\metrics/\the\wd0}%
+  \global\advance\checks by 1\relax
+  \ifrecord
+    \global\expandafter\let\csname native@\the\checks\endcsname\metrics
+  \else
+    \expandafter\ifx\csname native@\the\checks\endcsname\metrics\else
+      \errmessage{Wrong spacing for \detokenize{#1}: \metrics, expected
+        \csname native@\the\checks\endcsname}%
+    \fi
+  \fi}
